@@ -544,7 +544,7 @@ export function SiteEditor({
   ) : paymentsPanelOpen ? (
     <PaymentsPanel siteId={siteId} pages={pages} onClose={() => setPaymentsPanelOpen(false)} />
   ) : billingPanelOpen ? (
-    <BillingPanel onClose={() => setBillingPanelOpen(false)} />
+    <BillingPanel siteId={siteId} onClose={() => setBillingPanelOpen(false)} />
   ) : null;
 
   return (

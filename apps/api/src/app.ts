@@ -58,6 +58,7 @@ import {
   getForm,
   upsertFormSettings,
   getFormSettings,
+  getSiteUsage,
   listSubmissions,
   listAllSubmissionsForExport,
   getSubmission,
@@ -1784,6 +1785,14 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     const principal = await requirePrincipal(request);
     if (principal.kind !== "session") throw forbidden("billing is read from a signed-in session, not an API token");
     return withTenantContext(pool, {}, (client) => getOrCreateSubscription(client, newUlid(), principal.accountId));
+  });
+
+  // ---- usage.get: per-site counts for the current UTC month plus all-time.
+  // Read from the tenant tables under RLS — no new store. ----
+  app.get<{ Params: { siteId: string } }>("/v1/sites/:siteId/usage", async (request) => {
+    const principal = await requirePrincipal(request);
+    const { siteId } = await authorizeSite(pool, principal, request.params.siteId);
+    return withTenantContext(pool, { siteId }, (client) => getSiteUsage(client, siteId));
   });
 
   app.post("/v1/account/plan", async (request) => {

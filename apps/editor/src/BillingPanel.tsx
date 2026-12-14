@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ApiClientError, type Subscription } from "@prefab/api-client";
+import { ApiClientError, type SiteUsage, type Subscription } from "@prefab/api-client";
 import { api } from "./api.js";
 import { Card, FilledButton, SideSheet, StatusBadge, TextButton } from "./ui/index.js";
 
@@ -56,17 +56,22 @@ function isActivePro(subscription: Subscription): boolean {
  * connect flow in PaymentsPanel is the one exception, and only because
  * connecting itself — not completing a checkout — is the whole flow there).
  */
-export function BillingPanel({ onClose }: { onClose: () => void }) {
+export function BillingPanel({ onClose, siteId }: { onClose: () => void; siteId?: string }) {
   const [subscription, setSubscription] = useState<Subscription | null | undefined>(undefined);
   const [upgrading, setUpgrading] = useState(false);
   const [canceling, setCanceling] = useState(false);
   const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
   const [cancelNotice, setCancelNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [usage, setUsage] = useState<SiteUsage | null>(null);
 
   async function refresh() {
     setSubscription(await api.getSubscription());
   }
+
+  useEffect(() => {
+    if (siteId) api.getSiteUsage(siteId).then(setUsage, () => setUsage(null));
+  }, [siteId]);
 
   useEffect(() => {
     refresh().catch((err) => setError(err instanceof Error ? err.message : String(err)));
@@ -175,6 +180,15 @@ export function BillingPanel({ onClose }: { onClose: () => void }) {
           )}
         </Card>
       )}
+      {usage ? (
+        <Card variant="filled" style={{ display: "grid", gap: "0.35rem" }}>
+          <strong>This site&rsquo;s usage</strong>
+          <span>Since {new Date(usage.periodStart).toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" })} (all time in brackets)</span>
+          <span>Form submissions: {usage.submissions.thisMonth} ({usage.submissions.total})</span>
+          <span>Bookings: {usage.bookings.thisMonth} ({usage.bookings.total})</span>
+          <span>Event sign-ups: {usage.eventSignups.thisMonth} ({usage.eventSignups.total})</span>
+        </Card>
+      ) : null}
     </SideSheet>
   );
 }

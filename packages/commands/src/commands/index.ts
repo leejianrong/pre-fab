@@ -25,6 +25,7 @@ import { eject } from "./eject.js";
 import { memberInvite, memberList, memberUpdateRole, memberRemove } from "./member.js";
 import { subscriptionGet, planUpgrade, planCancel } from "./plan.js";
 import { availabilitySet, availabilityGet } from "./availability.js";
+import { usageGet } from "./usage.js";
 import { bookingList, bookingCancel } from "./booking.js";
 import { calendarConnect, calendarDisconnect, calendarStatus } from "./calendar.js";
 import { stripeConnect, stripeDisconnect, stripeStatus } from "./stripe-connect.js";
@@ -96,6 +97,7 @@ export const commandRegistry = defineRegistry([
   memberUpdateRole,
   memberRemove,
   subscriptionGet,
+  usageGet,
   planUpgrade,
   planCancel,
   availabilitySet,
@@ -172,6 +174,7 @@ export {
   memberUpdateRole,
   memberRemove,
   subscriptionGet,
+  usageGet,
   planUpgrade,
   planCancel,
   availabilitySet,
