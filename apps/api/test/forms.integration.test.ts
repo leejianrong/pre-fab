@@ -277,6 +277,24 @@ describe("the runtime API — form submission (Slice 6, ADR-0007/ADR-0010)", () 
     expect(body.submissions.map((s) => s.id)).toEqual([secondId]);
   });
 
+  it("exports a single submission as JSON, and 404s for another form's id", async () => {
+    const cookie = await seedAccountAndLogin(`forms-getone-${newUlid()}@example.com`);
+    const { siteId, formId } = await createPublishedFormSite(cookie);
+    const created = await app.inject({
+      method: "POST",
+      url: `/v1/runtime/forms/${formId}/submissions`,
+      payload: { values: { name: "A", email: "a@example.com", message: "one" } },
+    });
+    const id = (created.json() as { id: string }).id;
+
+    const get = await app.inject({ method: "GET", url: `/v1/sites/${siteId}/forms/${formId}/submissions/${id}`, headers: { cookie } });
+    expect(get.statusCode).toBe(200);
+    expect(get.json()).toMatchObject({ id, formId, values: { email: "a@example.com" } });
+
+    const wrongForm = await app.inject({ method: "GET", url: `/v1/sites/${siteId}/forms/${newUlid()}/submissions/${id}`, headers: { cookie } });
+    expect(wrongForm.statusCode).toBe(404);
+  });
+
   it("retries a failed webhook delivery once it's due (Integration: webhook retry and backoff)", async () => {
     const cookie = await seedAccountAndLogin(`forms-webhookretry-${newUlid()}@example.com`);
     const { siteId, formId } = await createPublishedFormSite(cookie);

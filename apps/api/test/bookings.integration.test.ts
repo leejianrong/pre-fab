@@ -233,6 +233,31 @@ describe("the runtime API — booking (Slice 9, ADR-0009)", () => {
     expect(rebook.statusCode).toBe(201);
   });
 
+  it("exports and deletes a single booking (PDPA/GDPR): delete refuses a confirmed booking, works once canceled", async () => {
+    const cookie = await seedAccountAndLogin(`bookings-delete-${newUlid()}@example.com`);
+    const { siteId, widgetId } = await createPublishedBookingSite(cookie);
+    await setUtcAvailability(cookie, siteId);
+    const create = await app.inject({
+      method: "POST",
+      url: `/v1/runtime/booking-widgets/${widgetId}/bookings`,
+      payload: { startsAt: firstSlotStartIso(), visitorName: "Grace Hopper", visitorEmail: "grace@example.com", visitorTimezone: "UTC" },
+    });
+    const bookingId = (create.json() as { id: string }).id;
+    const url = `/v1/sites/${siteId}/bookings/${bookingId}`;
+
+    const get = await app.inject({ method: "GET", url, headers: { cookie } });
+    expect(get.statusCode).toBe(200);
+    expect(get.json()).toMatchObject({ id: bookingId, visitorEmail: "grace@example.com", status: "confirmed" });
+
+    const early = await app.inject({ method: "DELETE", url, headers: { cookie } });
+    expect(early.statusCode).toBe(409);
+
+    await app.inject({ method: "POST", url: `${url}/cancel`, headers: { cookie } });
+    const del = await app.inject({ method: "DELETE", url, headers: { cookie } });
+    expect(del.statusCode).toBe(200);
+    expect((await app.inject({ method: "GET", url, headers: { cookie } })).statusCode).toBe(404);
+  });
+
   it("a visitor can cancel and reschedule their own booking via their manage token, with no principal", async () => {
     const cookie = await seedAccountAndLogin(`bookings-manage-${newUlid()}@example.com`);
     const { siteId, widgetId } = await createPublishedBookingSite(cookie);

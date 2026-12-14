@@ -138,6 +138,11 @@ export async function cancelBooking(client: PoolClient, siteId: string, bookingI
   return result.rows[0] ? rowToBooking(result.rows[0]) : null;
 }
 
+/** PDPA/GDPR hard delete of one booking record. Callers must refuse a still-confirmed booking: deleting it would orphan its calendar event and silently free the slot. */
+export async function deleteBooking(client: PoolClient, siteId: string, bookingId: string): Promise<void> {
+  await client.query(`DELETE FROM bookings WHERE site_id = $1 AND id = $2`, [siteId, bookingId]);
+}
+
 export async function setBookingExternalEventId(client: PoolClient, siteId: string, bookingId: string, externalEventId: string | null): Promise<void> {
   await client.query(`UPDATE bookings SET external_event_id = $1 WHERE id = $2 AND site_id = $3`, [externalEventId, bookingId, siteId]);
 }

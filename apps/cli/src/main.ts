@@ -9,6 +9,8 @@ import {
   assetUpload,
   availabilityGet,
   availabilitySet,
+  bookingGet,
+  bookingDelete,
   bookingCancel,
   bookingList,
   build,
@@ -68,6 +70,7 @@ import {
   stripeConnect,
   stripeDisconnect,
   stripeStatus,
+  submissionGet,
   submissionDelete,
   submissionExport,
   submissionList,
@@ -515,6 +518,12 @@ submission
     runCommand(globalOptions(), async () => submissionExport.run(await resolveContext(), { siteId, formId, format: options.format })),
   );
 submission
+  .command("get <siteId> <formId> <submissionId>")
+  .description("Export one submission as JSON — PDPA/GDPR per-record export")
+  .action((siteId, formId, submissionId) =>
+    runCommand(globalOptions(), async () => submissionGet.run(await resolveContext(), { siteId, formId, submissionId })),
+  );
+submission
   .command("delete <siteId> <formId> <submissionId>")
   .description("Delete a single submission — PDPA/GDPR per-record deletion")
   .action((siteId, formId, submissionId) =>
@@ -627,6 +636,14 @@ booking
   .action((siteId, options: { limit?: number; offset?: number; status?: "confirmed" | "canceled" }) =>
     runCommand(globalOptions(), async () => bookingList.run(await resolveContext(), { siteId, ...options })),
   );
+booking
+  .command("get <siteId> <bookingId>")
+  .description("Export one booking as JSON — PDPA/GDPR per-record export")
+  .action((siteId, bookingId) => runCommand(globalOptions(), async () => bookingGet.run(await resolveContext(), { siteId, bookingId })));
+booking
+  .command("delete <siteId> <bookingId>")
+  .description("Delete one canceled booking — PDPA/GDPR per-record deletion (cancel it first)")
+  .action((siteId, bookingId) => runCommand(globalOptions(), async () => bookingDelete.run(await resolveContext(), { siteId, bookingId })));
 booking
   .command("cancel <siteId> <bookingId>")
   .description("Cancel a booking as the site owner — releases the slot and best-effort updates the visitor's calendar invite")

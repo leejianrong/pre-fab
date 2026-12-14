@@ -79,6 +79,7 @@ import {
   upsertPublishedBookingWidget,
   listBookings,
   getBooking,
+  deleteBooking,
   getCalendarConnection,
   upsertCalendarConnection,
   deleteCalendarConnection,
@@ -1497,6 +1498,18 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     },
   );
 
+  // ---- submission.get: one record, for per-record PDPA/GDPR export ----
+  app.get<{ Params: { siteId: string; formId: string; submissionId: string } }>(
+    "/v1/sites/:siteId/forms/:formId/submissions/:submissionId",
+    async (request) => {
+      const principal = await requirePrincipal(request);
+      const { siteId } = await authorizeSite(pool, principal, request.params.siteId, { minRole: "editor" });
+      const existing = await withTenantContext(pool, { siteId }, (client) => getSubmission(client, siteId, request.params.submissionId));
+      if (!existing || existing.formId !== request.params.formId) throw notFound("submission not found");
+      return existing;
+    },
+  );
+
   // ---- asset.upload ----
   // JSON + base64 rather than multipart: keeps this mutation identical in
   // shape across all three surfaces (ADR-0003) — the CLI reads a local
@@ -1973,7 +1986,30 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     return withTenantContext(pool, { siteId }, (client) => getBooking(client, siteId, result.booking.id));
   });
 
+  // ---- booking.get: one record, for per-record PDPA/GDPR export ----
+  app.get<{ Params: { siteId: string; bookingId: string } }>("/v1/sites/:siteId/bookings/:bookingId", async (request) => {
+    const principal = await requirePrincipal(request);
+    const { siteId } = await authorizeSite(pool, principal, request.params.siteId, { minRole: "editor" });
+    const booking = await withTenantContext(pool, { siteId }, (client) => getBooking(client, siteId, request.params.bookingId));
+    if (!booking) throw notFound("booking not found");
+    return booking;
+  });
+
+  // ---- booking.delete: per-record PDPA/GDPR deletion. Only a canceled
+  // booking can be deleted — cancel first, which releases the slot and
+  // updates the calendar invite; this then erases the visitor's record. ----
+  app.delete<{ Params: { siteId: string; bookingId: string } }>("/v1/sites/:siteId/bookings/:bookingId", async (request) => {
+    const principal = await requirePrincipal(request);
+    const { siteId } = await authorizeSite(pool, principal, request.params.siteId, { minRole: "editor" });
+    const existing = await withTenantContext(pool, { siteId }, (client) => getBooking(client, siteId, request.params.bookingId));
+    if (!existing) throw notFound("booking not found");
+    if (existing.status === "confirmed") throw conflict("cancel the booking before deleting it", { status: existing.status });
+    await withTenantContext(pool, { siteId }, (client) => deleteBooking(client, siteId, request.params.bookingId));
+    return { removed: true };
+  });
+
   // ---- calendar.connect / calendar.disconnect / calendar.status (Slice 9
+
   // two-way sync) — owner-only (billing-adjacent credential management,
   // same minRole as token.create/domain administration). "connect" hands
   // back real tokens only for a RealGoogleCalendarProvider/
