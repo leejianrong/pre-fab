@@ -1,0 +1,2241 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "pre-fab API",
+    "version": "1",
+    "description": "Route inventory. Stability and deprecation rules: docs/API-STABILITY.md."
+  },
+  "paths": {
+    "/v1/account/me": {
+      "get": {
+        "operationId": "get-account-me",
+        "tags": [
+          "account"
+        ],
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/account/plan": {
+      "post": {
+        "operationId": "post-account-plan",
+        "tags": [
+          "account"
+        ],
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/account/plan/cancel": {
+      "post": {
+        "operationId": "post-account-plan-cancel",
+        "tags": [
+          "account"
+        ],
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/account/subscription": {
+      "get": {
+        "operationId": "get-account-subscription",
+        "tags": [
+          "account"
+        ],
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/assets/{filename}": {
+      "get": {
+        "operationId": "get-assets-by-filename",
+        "tags": [
+          "assets"
+        ],
+        "parameters": [
+          {
+            "name": "filename",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/bundles/{hash}/*": {
+      "get": {
+        "operationId": "get-bundles-by-hash--",
+        "tags": [
+          "bundles"
+        ],
+        "parameters": [
+          {
+            "name": "hash",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/logout": {
+      "post": {
+        "operationId": "post-logout",
+        "tags": [
+          "logout"
+        ],
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/openapi.json": {
+      "get": {
+        "operationId": "get-openapi-json",
+        "tags": [
+          "openapi.json"
+        ],
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/runtime/booking-widgets/{widgetId}/bookings": {
+      "post": {
+        "operationId": "post-runtime-booking-widgets-by-widgetId-bookings",
+        "tags": [
+          "runtime"
+        ],
+        "parameters": [
+          {
+            "name": "widgetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "runtime"
+      }
+    },
+    "/v1/runtime/booking-widgets/{widgetId}/slots": {
+      "get": {
+        "operationId": "get-runtime-booking-widgets-by-widgetId-slots",
+        "tags": [
+          "runtime"
+        ],
+        "parameters": [
+          {
+            "name": "widgetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "runtime"
+      }
+    },
+    "/v1/runtime/bookings/{siteId}/{bookingId}": {
+      "get": {
+        "operationId": "get-runtime-bookings-by-siteId-by-bookingId",
+        "tags": [
+          "runtime"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "bookingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "runtime"
+      }
+    },
+    "/v1/runtime/bookings/{siteId}/{bookingId}/cancel": {
+      "post": {
+        "operationId": "post-runtime-bookings-by-siteId-by-bookingId-cancel",
+        "tags": [
+          "runtime"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "bookingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "runtime"
+      }
+    },
+    "/v1/runtime/bookings/{siteId}/{bookingId}/manage": {
+      "get": {
+        "operationId": "get-runtime-bookings-by-siteId-by-bookingId-manage",
+        "tags": [
+          "runtime"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "bookingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "runtime"
+      }
+    },
+    "/v1/runtime/bookings/{siteId}/{bookingId}/reschedule": {
+      "post": {
+        "operationId": "post-runtime-bookings-by-siteId-by-bookingId-reschedule",
+        "tags": [
+          "runtime"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "bookingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "runtime"
+      }
+    },
+    "/v1/runtime/event-signups/{widgetId}/signups": {
+      "post": {
+        "operationId": "post-runtime-event-signups-by-widgetId-signups",
+        "tags": [
+          "runtime"
+        ],
+        "parameters": [
+          {
+            "name": "widgetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "runtime"
+      }
+    },
+    "/v1/runtime/forms/{formId}/submissions": {
+      "post": {
+        "operationId": "post-runtime-forms-by-formId-submissions",
+        "tags": [
+          "runtime"
+        ],
+        "parameters": [
+          {
+            "name": "formId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "runtime"
+      }
+    },
+    "/v1/runtime/payment-blocks/{blockId}/checkout": {
+      "post": {
+        "operationId": "post-runtime-payment-blocks-by-blockId-checkout",
+        "tags": [
+          "runtime"
+        ],
+        "parameters": [
+          {
+            "name": "blockId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "runtime"
+      }
+    },
+    "/v1/runtime/sites/{siteId}/cart-checkout": {
+      "post": {
+        "operationId": "post-runtime-sites-by-siteId-cart-checkout",
+        "tags": [
+          "runtime"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "runtime"
+      }
+    },
+    "/v1/runtime/sites/{siteId}/cart-checkout/{cartCheckoutRecordId}/receipt": {
+      "get": {
+        "operationId": "get-runtime-sites-by-siteId-cart-checkout-by-cartCheckoutRecordId-receipt",
+        "tags": [
+          "runtime"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cartCheckoutRecordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "runtime"
+      }
+    },
+    "/v1/runtime/sites/{siteId}/products/{productId}/stock": {
+      "get": {
+        "operationId": "get-runtime-sites-by-siteId-products-by-productId-stock",
+        "tags": [
+          "runtime"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "runtime"
+      }
+    },
+    "/v1/runtime/subscription-blocks/{blockId}/checkout": {
+      "post": {
+        "operationId": "post-runtime-subscription-blocks-by-blockId-checkout",
+        "tags": [
+          "runtime"
+        ],
+        "parameters": [
+          {
+            "name": "blockId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "runtime"
+      }
+    },
+    "/v1/signup": {
+      "post": {
+        "operationId": "post-signup",
+        "tags": [
+          "signup"
+        ],
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/signup/verify": {
+      "post": {
+        "operationId": "post-signup-verify",
+        "tags": [
+          "signup"
+        ],
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites": {
+      "get": {
+        "operationId": "get-sites",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      },
+      "post": {
+        "operationId": "post-sites",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}": {
+      "get": {
+        "operationId": "get-sites-by-siteId",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/assets": {
+      "get": {
+        "operationId": "get-sites-by-siteId-assets",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      },
+      "post": {
+        "operationId": "post-sites-by-siteId-assets",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/availability": {
+      "get": {
+        "operationId": "get-sites-by-siteId-availability",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      },
+      "put": {
+        "operationId": "put-sites-by-siteId-availability",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/bookings": {
+      "get": {
+        "operationId": "get-sites-by-siteId-bookings",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/bookings/{bookingId}/cancel": {
+      "post": {
+        "operationId": "post-sites-by-siteId-bookings-by-bookingId-cancel",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "bookingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/calendar": {
+      "delete": {
+        "operationId": "delete-sites-by-siteId-calendar",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      },
+      "get": {
+        "operationId": "get-sites-by-siteId-calendar",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      },
+      "post": {
+        "operationId": "post-sites-by-siteId-calendar",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/domains": {
+      "get": {
+        "operationId": "get-sites-by-siteId-domains",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      },
+      "post": {
+        "operationId": "post-sites-by-siteId-domains",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/domains/{domainId}": {
+      "delete": {
+        "operationId": "delete-sites-by-siteId-domains-by-domainId",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "domainId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/domains/{domainId}/verify": {
+      "post": {
+        "operationId": "post-sites-by-siteId-domains-by-domainId-verify",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "domainId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/event-signups/{widgetId}": {
+      "get": {
+        "operationId": "get-sites-by-siteId-event-signups-by-widgetId",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "widgetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/event-signups/{widgetId}/signups": {
+      "get": {
+        "operationId": "get-sites-by-siteId-event-signups-by-widgetId-signups",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "widgetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/event-signups/{widgetId}/signups/{signupId}": {
+      "delete": {
+        "operationId": "delete-sites-by-siteId-event-signups-by-widgetId-signups-by-signupId",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "widgetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "signupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/event-signups/{widgetId}/signups/export": {
+      "get": {
+        "operationId": "get-sites-by-siteId-event-signups-by-widgetId-signups-export",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "widgetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/forms/{formId}": {
+      "get": {
+        "operationId": "get-sites-by-siteId-forms-by-formId",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "formId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      },
+      "put": {
+        "operationId": "put-sites-by-siteId-forms-by-formId",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "formId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/forms/{formId}/submissions": {
+      "get": {
+        "operationId": "get-sites-by-siteId-forms-by-formId-submissions",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "formId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/forms/{formId}/submissions/{submissionId}": {
+      "delete": {
+        "operationId": "delete-sites-by-siteId-forms-by-formId-submissions-by-submissionId",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "formId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "submissionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/forms/{formId}/submissions/export": {
+      "get": {
+        "operationId": "get-sites-by-siteId-forms-by-formId-submissions-export",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "formId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/forms/{formId}/webhook-deliveries": {
+      "get": {
+        "operationId": "get-sites-by-siteId-forms-by-formId-webhook-deliveries",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "formId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/live/*": {
+      "get": {
+        "operationId": "get-sites-by-siteId-live--",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/members": {
+      "get": {
+        "operationId": "get-sites-by-siteId-members",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      },
+      "post": {
+        "operationId": "post-sites-by-siteId-members",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/members/{accountId}": {
+      "delete": {
+        "operationId": "delete-sites-by-siteId-members-by-accountId",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      },
+      "put": {
+        "operationId": "put-sites-by-siteId-members-by-accountId",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/orders": {
+      "get": {
+        "operationId": "get-sites-by-siteId-orders",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/orders/{orderId}": {
+      "get": {
+        "operationId": "get-sites-by-siteId-orders-by-orderId",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/orders/export": {
+      "get": {
+        "operationId": "get-sites-by-siteId-orders-export",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/orders/items/{orderItemId}/ship": {
+      "post": {
+        "operationId": "post-sites-by-siteId-orders-items-by-orderItemId-ship",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderItemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/outline": {
+      "get": {
+        "operationId": "get-sites-by-siteId-outline",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/pages": {
+      "get": {
+        "operationId": "get-sites-by-siteId-pages",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      },
+      "post": {
+        "operationId": "post-sites-by-siteId-pages",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/pages/{pageId}": {
+      "get": {
+        "operationId": "get-sites-by-siteId-pages-by-pageId",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      },
+      "put": {
+        "operationId": "put-sites-by-siteId-pages-by-pageId",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/payment-blocks/{blockId}/payments": {
+      "get": {
+        "operationId": "get-sites-by-siteId-payment-blocks-by-blockId-payments",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "blockId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/posts": {
+      "get": {
+        "operationId": "get-sites-by-siteId-posts",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      },
+      "post": {
+        "operationId": "post-sites-by-siteId-posts",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/posts/{postId}": {
+      "get": {
+        "operationId": "get-sites-by-siteId-posts-by-postId",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      },
+      "put": {
+        "operationId": "put-sites-by-siteId-posts-by-postId",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/preview": {
+      "post": {
+        "operationId": "post-sites-by-siteId-preview",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/products": {
+      "get": {
+        "operationId": "get-sites-by-siteId-products",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      },
+      "post": {
+        "operationId": "post-sites-by-siteId-products",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/products/{productId}": {
+      "get": {
+        "operationId": "get-sites-by-siteId-products-by-productId",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      },
+      "put": {
+        "operationId": "put-sites-by-siteId-products-by-productId",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/publish": {
+      "post": {
+        "operationId": "post-sites-by-siteId-publish",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/publishes": {
+      "get": {
+        "operationId": "get-sites-by-siteId-publishes",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/publishes/{publishId}/rollback": {
+      "post": {
+        "operationId": "post-sites-by-siteId-publishes-by-publishId-rollback",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "publishId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/stripe": {
+      "delete": {
+        "operationId": "delete-sites-by-siteId-stripe",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      },
+      "get": {
+        "operationId": "get-sites-by-siteId-stripe",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      },
+      "post": {
+        "operationId": "post-sites-by-siteId-stripe",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/subscription-blocks/{blockId}/subscriptions": {
+      "get": {
+        "operationId": "get-sites-by-siteId-subscription-blocks-by-blockId-subscriptions",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "blockId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/theme": {
+      "get": {
+        "operationId": "get-sites-by-siteId-theme",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      },
+      "put": {
+        "operationId": "put-sites-by-siteId-theme",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/sites/{siteId}/tokens": {
+      "post": {
+        "operationId": "post-sites-by-siteId-tokens",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/templates": {
+      "get": {
+        "operationId": "get-templates",
+        "tags": [
+          "templates"
+        ],
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/templates/{id}/thumbnail": {
+      "get": {
+        "operationId": "get-templates-by-id-thumbnail",
+        "tags": [
+          "templates"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/templates/{templateId}/use": {
+      "post": {
+        "operationId": "post-templates-by-templateId-use",
+        "tags": [
+          "templates"
+        ],
+        "parameters": [
+          {
+            "name": "templateId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/webhooks/stripe": {
+      "post": {
+        "operationId": "post-webhooks-stripe",
+        "tags": [
+          "webhooks"
+        ],
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
+    "/v1/webhooks/stripe-connect": {
+      "post": {
+        "operationId": "post-webhooks-stripe-connect",
+        "tags": [
+          "webhooks"
+        ],
+        "parameters": [],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    }
+  }
+}
