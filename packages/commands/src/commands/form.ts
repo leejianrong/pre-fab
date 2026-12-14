@@ -43,6 +43,12 @@ export const submissionExport: Command<{ siteId: string; formId: string; format?
   },
 };
 
+export const submissionGet: Command<{ siteId: string; formId: string; submissionId: string }, unknown> = {
+  name: "submission.get",
+  description: "Export one submission record as JSON — PDPA/GDPR per-record export",
+  run: (ctx, args) => ctx.api.getSubmission(args.siteId, args.formId, args.submissionId),
+};
+
 export const submissionDelete: Command<{ siteId: string; formId: string; submissionId: string }, { removed: true }> = {
   name: "submission.delete",
   mutation: "submission.delete",
