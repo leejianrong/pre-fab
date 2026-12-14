@@ -32,6 +32,7 @@ import type {
   SiteOutline,
   SiteRole,
   SiteSummary,
+  SiteUsage,
   Subscription,
   TemplateSummary,
   ThemeDocument,
@@ -496,6 +497,10 @@ export class ApiClient {
   }
 
   // ---- plan.upgrade / plan.cancel / subscription.get (Slice 8, ADR-0012) ----
+  getSiteUsage(siteId: string): Promise<SiteUsage> {
+    return this.request("GET", `/v1/sites/${siteId}/usage`);
+  }
+
   getSubscription(): Promise<Subscription> {
     return this.request("GET", "/v1/account/subscription");
   }

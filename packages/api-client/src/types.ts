@@ -503,6 +503,13 @@ export interface SiteMember {
 export type Plan = "free" | "pro";
 export type SubscriptionStatus = "active" | "past_due" | "canceled";
 
+export interface SiteUsage {
+  periodStart: string;
+  submissions: { thisMonth: number; total: number };
+  bookings: { thisMonth: number; total: number };
+  eventSignups: { thisMonth: number; total: number };
+}
+
 export interface Subscription {
   id: string;
   accountId: string;

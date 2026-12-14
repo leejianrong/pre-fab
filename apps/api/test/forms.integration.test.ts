@@ -248,6 +248,29 @@ describe("the runtime API — form submission (Slice 6, ADR-0007/ADR-0010)", () 
     expect(jsonBody[0]?.values.name).toBe("Ada, Lovelace");
   });
 
+  it("reports usage counts for the site (usage.get), scoped to the signed-in owner's site", async () => {
+    const cookie = await seedAccountAndLogin(`forms-usage-${newUlid()}@example.com`);
+    const { siteId, formId } = await createPublishedFormSite(cookie);
+    for (const name of ["A", "B"]) {
+      await app.inject({
+        method: "POST",
+        url: `/v1/runtime/forms/${formId}/submissions`,
+        payload: { values: { name, email: `${name}@example.com`, message: "hi" } },
+      });
+    }
+    const usage = await app.inject({ method: "GET", url: `/v1/sites/${siteId}/usage`, headers: { cookie } });
+    expect(usage.statusCode).toBe(200);
+    expect(usage.json()).toMatchObject({
+      submissions: { thisMonth: 2, total: 2 },
+      bookings: { thisMonth: 0, total: 0 },
+      eventSignups: { thisMonth: 0, total: 0 },
+    });
+
+    const other = await seedAccountAndLogin(`forms-usage-other-${newUlid()}@example.com`);
+    const denied = await app.inject({ method: "GET", url: `/v1/sites/${siteId}/usage`, headers: { cookie: other } });
+    expect([403, 404]).toContain(denied.statusCode);
+  });
+
   it("deletes a single submission on request (PDPA/GDPR), leaving others intact", async () => {
     const cookie = await seedAccountAndLogin(`forms-delete-${newUlid()}@example.com`);
     const { siteId, formId } = await createPublishedFormSite(cookie);

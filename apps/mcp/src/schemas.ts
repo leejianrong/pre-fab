@@ -196,6 +196,7 @@ export const schemas = {
   },
   "availability.get": { siteId: z.string() },
 
+  "usage.get": { siteId: z.string() },
   "booking.list": { siteId: z.string(), limit: z.number().int().optional(), offset: z.number().int().optional(), status: z.enum(["confirmed", "canceled"]).optional() },
   "booking.get": { siteId: z.string(), bookingId: z.string() },
   "booking.delete": { siteId: z.string(), bookingId: z.string() },

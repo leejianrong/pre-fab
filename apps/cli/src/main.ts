@@ -13,6 +13,7 @@ import {
   bookingDelete,
   bookingCancel,
   bookingList,
+  usageGet,
   build,
   calendarConnect,
   calendarDisconnect,
@@ -625,6 +626,11 @@ availability
   .command("get <siteId>")
   .description("Show a site's current availability rule")
   .action((siteId) => runCommand(globalOptions(), async () => availabilityGet.run(await resolveContext(), { siteId })));
+
+program
+  .command("usage <siteId>")
+  .description("A site's usage this month and in total: submissions, bookings, event sign-ups")
+  .action((siteId) => runCommand(globalOptions(), async () => usageGet.run(await resolveContext(), { siteId })));
 
 const booking = program.command("booking").description("Manage a site's bookings (Slice 9)");
 booking
