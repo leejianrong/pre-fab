@@ -434,6 +434,10 @@ export class ApiClient {
     return this.request("GET", `/v1/sites/${siteId}/forms/${formId}/submissions/export?format=json`);
   }
 
+  getSubmission(siteId: string, formId: string, submissionId: string): Promise<{ id: string; siteId: string; formId: string; values: Record<string, unknown>; ip: string | null; notifyStatus: string; notifyError: string | null; createdAt: string }> {
+    return this.request("GET", `/v1/sites/${siteId}/forms/${formId}/submissions/${submissionId}`);
+  }
+
   deleteSubmission(siteId: string, formId: string, submissionId: string): Promise<{ removed: true }> {
     return this.request("DELETE", `/v1/sites/${siteId}/forms/${formId}/submissions/${submissionId}`);
   }
@@ -519,6 +523,14 @@ export class ApiClient {
   }
 
   // ---- booking.list / booking.cancel (Slice 9) ----
+  getBooking(siteId: string, bookingId: string): Promise<Booking> {
+    return this.request("GET", `/v1/sites/${siteId}/bookings/${bookingId}`);
+  }
+
+  deleteBooking(siteId: string, bookingId: string): Promise<{ removed: true }> {
+    return this.request("DELETE", `/v1/sites/${siteId}/bookings/${bookingId}`);
+  }
+
   listBookings(siteId: string, query: ListBookingsQuery = {}): Promise<ListBookingsResult> {
     const params = new URLSearchParams();
     if (query.limit !== undefined) params.set("limit", String(query.limit));

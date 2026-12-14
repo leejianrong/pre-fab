@@ -140,6 +140,7 @@ export const schemas = {
   "form.get": { siteId: z.string(), formId: z.string() },
   "submission.list": { siteId: z.string(), formId: z.string(), limit: z.number().int().optional(), offset: z.number().int().optional() },
   "submission.export": { siteId: z.string(), formId: z.string(), format: z.enum(["csv", "json"]).optional() },
+  "submission.get": { siteId: z.string(), formId: z.string(), submissionId: z.string() },
   "submission.delete": { siteId: z.string(), formId: z.string(), submissionId: z.string() },
   "webhookDelivery.list": { siteId: z.string(), formId: z.string(), limit: z.number().int().optional(), offset: z.number().int().optional() },
 
@@ -197,6 +198,8 @@ export const schemas = {
 
   "usage.get": { siteId: z.string() },
   "booking.list": { siteId: z.string(), limit: z.number().int().optional(), offset: z.number().int().optional(), status: z.enum(["confirmed", "canceled"]).optional() },
+  "booking.get": { siteId: z.string(), bookingId: z.string() },
+  "booking.delete": { siteId: z.string(), bookingId: z.string() },
   "booking.cancel": { siteId: z.string(), bookingId: z.string() },
 
   "calendar.connect": { siteId: z.string(), provider: z.enum(["google", "microsoft"]), authorizationCode: z.string().optional(), redirectUri: z.string().optional() },

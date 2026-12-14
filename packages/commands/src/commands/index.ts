@@ -9,7 +9,7 @@ import { pageCreate, pageGet, pageList, pageWrite } from "./page.js";
 import { postCreate, postGet, postList, postWrite } from "./post.js";
 import { productCreate, productGet, productList, productWrite } from "./product.js";
 import { orderList, orderGet, orderExport, orderMarkShipped } from "./order.js";
-import { formConfigure, formGet, submissionList, submissionExport, submissionDelete, webhookDeliveryList } from "./form.js";
+import { formConfigure, formGet, submissionList, submissionExport, submissionGet, submissionDelete, webhookDeliveryList } from "./form.js";
 import { eventSignupWidgetGet, eventSignupList, eventSignupExport, eventSignupDelete } from "./event-signup.js";
 import { assetUpload, assetList } from "./asset.js";
 import { tokenCreate } from "./token.js";
@@ -26,7 +26,7 @@ import { memberInvite, memberList, memberUpdateRole, memberRemove } from "./memb
 import { subscriptionGet, planUpgrade, planCancel } from "./plan.js";
 import { availabilitySet, availabilityGet } from "./availability.js";
 import { usageGet } from "./usage.js";
-import { bookingList, bookingCancel } from "./booking.js";
+import { bookingList, bookingGet, bookingDelete, bookingCancel } from "./booking.js";
 import { calendarConnect, calendarDisconnect, calendarStatus } from "./calendar.js";
 import { stripeConnect, stripeDisconnect, stripeStatus } from "./stripe-connect.js";
 
@@ -70,6 +70,7 @@ export const commandRegistry = defineRegistry([
   formGet,
   submissionList,
   submissionExport,
+  submissionGet,
   submissionDelete,
   webhookDeliveryList,
   eventSignupWidgetGet,
@@ -103,6 +104,8 @@ export const commandRegistry = defineRegistry([
   availabilitySet,
   availabilityGet,
   bookingList,
+  bookingGet,
+  bookingDelete,
   bookingCancel,
   calendarConnect,
   calendarDisconnect,
@@ -147,6 +150,7 @@ export {
   formGet,
   submissionList,
   submissionExport,
+  submissionGet,
   submissionDelete,
   webhookDeliveryList,
   eventSignupWidgetGet,
@@ -180,6 +184,8 @@ export {
   availabilitySet,
   availabilityGet,
   bookingList,
+  bookingGet,
+  bookingDelete,
   bookingCancel,
   calendarConnect,
   calendarDisconnect,

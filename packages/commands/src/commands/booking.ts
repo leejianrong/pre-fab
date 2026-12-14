@@ -10,6 +10,19 @@ export const bookingList: Command<{ siteId: string } & ListBookingsQuery, ListBo
   },
 };
 
+export const bookingGet: Command<{ siteId: string; bookingId: string }, Booking> = {
+  name: "booking.get",
+  description: "Export one booking record as JSON — PDPA/GDPR per-record export",
+  run: (ctx, args) => ctx.api.getBooking(args.siteId, args.bookingId),
+};
+
+export const bookingDelete: Command<{ siteId: string; bookingId: string }, { removed: true }> = {
+  name: "booking.delete",
+  mutation: "booking.delete",
+  description: "Delete one canceled booking record — PDPA/GDPR per-record deletion (cancel it first)",
+  run: (ctx, args) => ctx.api.deleteBooking(args.siteId, args.bookingId),
+};
+
 export const bookingCancel: Command<{ siteId: string; bookingId: string }, Booking> = {
   name: "booking.cancel",
   mutation: "booking.cancel",

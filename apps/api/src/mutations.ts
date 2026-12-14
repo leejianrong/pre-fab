@@ -43,6 +43,7 @@ export const API_MUTATIONS = [
   // dashboard-facing mutations are listed below.
   { name: "availability.set", method: "PUT", path: "/v1/sites/:siteId/availability" },
   { name: "booking.cancel", method: "POST", path: "/v1/sites/:siteId/bookings/:bookingId/cancel" },
+  { name: "booking.delete", method: "DELETE", path: "/v1/sites/:siteId/bookings/:bookingId" },
   { name: "calendar.connect", method: "POST", path: "/v1/sites/:siteId/calendar" },
   { name: "calendar.disconnect", method: "DELETE", path: "/v1/sites/:siteId/calendar" },
   // ---- KAN-1138: event sign-ups ----
