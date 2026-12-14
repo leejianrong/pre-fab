@@ -178,11 +178,28 @@ test("cancelling releases the slot and updates the external calendar", async () 
 });
 
 // SLICES.md Slice 9 e2e: "A booking spanning a DST transition shows the
-// correct local time to both parties." 2026-11-01 is the US fall-back
-// Sunday (America/New_York) — by 9am local the zone has already resolved
+// correct local time to both parties." The first Sunday of November is the
+// US fall-back day (America/New_York) — by 9am local the zone has already resolved
 // to standard time, so the correct UTC instant is 14:00Z, one hour later
 // than the same wall-clock time would be the week before the transition.
+/**
+ * The next US fall-back day (first Sunday of November) at least two days from
+ * now. This was a hardcoded 2026-11-01, which silently turned into a "slot in
+ * the past" 409 once today passed it — the same time-bomb class as PRE-42.
+ */
+function nextFallBack(now = new Date()): { year: number; day: number } {
+  for (let year = now.getUTCFullYear(); ; year++) {
+    const firstOfNov = new Date(Date.UTC(year, 10, 1));
+    const day = 1 + ((7 - firstOfNov.getUTCDay()) % 7);
+    // 14:00Z is the 9am-EST slot; require it to be comfortably in the future.
+    if (Date.UTC(year, 10, day, 14) > now.getTime() + 2 * 24 * 60 * 60 * 1000) return { year, day };
+  }
+}
+
 test("a booking spanning a DST transition shows the correct local time to both parties", async () => {
+  const { year, day } = nextFallBack();
+  const transitionDay = `${year}-11-${String(day).padStart(2, "0")}`;
+  const startsAt = `${transitionDay}T14:00:00.000Z`;
   const { ctx, site } = await authenticatedContext("bookings-dst");
   const widgetId = newUlid();
 
@@ -195,21 +212,21 @@ test("a booking spanning a DST transition shows the correct local time to both p
   await setUtcAvailability(ctx, site.site.id, {
     timezone: "America/New_York",
     weeklyWindows: [{ dayOfWeek: 0, startMinute: 9 * 60, endMinute: 11 * 60 }],
-    maxHorizonDays: 180,
+    maxHorizonDays: 730,
   });
   await ctx.api.publish(site.site.id);
 
   const create = await fetch(`${API_URL}/v1/runtime/booking-widgets/${widgetId}/bookings`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ startsAt: "2026-11-01T14:00:00.000Z", visitorName: "DST Visitor", visitorEmail: "dst@example.com", visitorTimezone: "America/New_York" }),
+    body: JSON.stringify({ startsAt, visitorName: "DST Visitor", visitorEmail: "dst@example.com", visitorTimezone: "America/New_York" }),
   });
   expect(create.status).toBe(201);
   const body = (await create.json()) as { startsAt: string };
   // 9am America/New_York on the transition Sunday is 14:00 UTC (EST,
   // already past the 2am->1am fall-back) — not 13:00Z, which is what the
   // week-before's EDT offset would have produced for the same wall clock.
-  expect(body.startsAt).toBe("2026-11-01T14:00:00.000Z");
+  expect(body.startsAt).toBe(startsAt);
 
   const emails = (await (await fetch(`${API_URL}/v1/dev/emails?to=${encodeURIComponent("dst@example.com")}`)).json()) as Array<{ text: string }>;
   const confirmation = emails.find((e) => e.text.includes("You're booked"));
@@ -217,11 +234,11 @@ test("a booking spanning a DST transition shows the correct local time to both p
   // formatZonedDateTime, packages/runtime/src/timezone.ts), not the raw UTC
   // instant asserted above via the JSON response's own `startsAt`. Same
   // 14:00Z instant, converted to America/New_York's *post*-fall-back
-  // offset (EST, UTC-5) since 14:00Z on 2026-11-01 is already past the
+  // offset (EST, UTC-5) since 14:00Z on the transition day is already past the
   // 06:00Z transition — 9:00 AM, not 10:00 AM (which the pre-transition EDT
   // offset would have produced).
-  expect(confirmation?.text).toContain("Nov 1, 2026, 9:00 AM (America/New_York)");
-  expect(confirmation?.text).not.toContain("2026-11-01T14:00:00.000Z");
+  expect(confirmation?.text).toContain(`Nov ${day}, ${year}, 9:00 AM (America/New_York)`);
+  expect(confirmation?.text).not.toContain(startsAt);
 });
 
 /**
