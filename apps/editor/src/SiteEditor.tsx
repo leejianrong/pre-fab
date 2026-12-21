@@ -28,6 +28,7 @@ import { PaymentsPanel } from "./PaymentsPanel.js";
 import { BillingPanel } from "./BillingPanel.js";
 import { BookingsPanel } from "./BookingsPanel.js";
 import { AccountMenu } from "./AccountMenu.js";
+import { SectionPicker } from "./SectionPicker.js";
 import { api } from "./api.js";
 import {
   Card,
@@ -688,6 +689,13 @@ export function SiteEditor({
                 // its working FilledButton onClick={handlePublish}) as the
                 // only chrome above the canvas.
                 header: () => <></>,
+                // PRE-81: ready-made sections sit above Puck's own block list.
+                drawer: ({ children }) => (
+                  <>
+                    <SectionPicker />
+                    {children}
+                  </>
+                ),
                 // KAN-1207 / docs/adr/0017: the only per-row extension point
                 // Puck's ComponentConfig/Overrides expose — it wraps Puck's
                 // own default inner content (name label + drag-grip icon,

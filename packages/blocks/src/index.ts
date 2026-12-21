@@ -31,3 +31,4 @@ export * from "./subscription/index.js";
 export * from "./cartdrawer/index.js";
 export * from "./cart/useCart.js";
 export * from "./markdown-lite.js";
+export * from "./sections.js";
