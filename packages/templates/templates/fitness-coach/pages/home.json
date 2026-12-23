@@ -49,6 +49,17 @@
       "scrollReveal": true
     },
     {
+      "id": "01MAH6W50NNJ142PWQ7PTGC49T",
+      "type": "spacer",
+      "parent": null,
+      "order": 2500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "section"
+      },
+      "responsive": {}
+    },
+    {
       "id": "01M136AM1HZDVTMPRYZXC7TVTA",
       "type": "heading",
       "parent": null,
@@ -91,6 +102,17 @@
       "responsive": {}
     },
     {
+      "id": "01MAH6W50NMGXVBMWXGAN4Z23X",
+      "type": "spacer",
+      "parent": null,
+      "order": 4500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "lg"
+      },
+      "responsive": {}
+    },
+    {
       "id": "01M136AM1HGFCW63TW1HZC123D",
       "type": "testimonial",
       "parent": null,
@@ -100,6 +122,17 @@
         "quote": "I'd tried and quit three gym memberships before this. Twelve weeks in and I haven't missed a session.",
         "author": "Dev Patel",
         "role": "Client since 2025"
+      },
+      "responsive": {}
+    },
+    {
+      "id": "01MAH6W50NVDG8BCC5K0AGX6CS",
+      "type": "spacer",
+      "parent": null,
+      "order": 5500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "lg"
       },
       "responsive": {}
     },
@@ -120,6 +153,17 @@
             "answer": "Yes, most clients start here. Every program begins with an assessment."
           }
         ]
+      },
+      "responsive": {}
+    },
+    {
+      "id": "01MAH6W50NBQ1EDSR60PYCN41S",
+      "type": "spacer",
+      "parent": null,
+      "order": 6500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "lg"
       },
       "responsive": {}
     },

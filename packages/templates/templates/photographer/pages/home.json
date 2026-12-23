@@ -44,6 +44,17 @@
       "scrollReveal": true
     },
     {
+      "id": "01MAH6W50Q08K9XQQZ7ZGZAXZN",
+      "type": "spacer",
+      "parent": null,
+      "order": 2500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "section"
+      },
+      "responsive": {}
+    },
+    {
       "id": "01M136AM18SSH97R4WH28Y0G14",
       "type": "heading",
       "parent": null,
@@ -92,6 +103,17 @@
       "responsive": {}
     },
     {
+      "id": "01MAH6W50QB9RYR1RNPDXNDFQX",
+      "type": "spacer",
+      "parent": null,
+      "order": 4500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "lg"
+      },
+      "responsive": {}
+    },
+    {
       "id": "01M136AM19P52T4MZPK79CEWQZ",
       "type": "testimonial",
       "parent": null,
@@ -101,6 +123,17 @@
         "quote": "Lena made our wedding day feel effortless. The photos are the thing we look at most from that whole year.",
         "author": "Marco & Julie",
         "role": ""
+      },
+      "responsive": {}
+    },
+    {
+      "id": "01MAH6W50Q4W2GF21RWTYYK3P1",
+      "type": "spacer",
+      "parent": null,
+      "order": 5500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "lg"
       },
       "responsive": {}
     },

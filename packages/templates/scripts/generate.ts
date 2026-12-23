@@ -41,6 +41,8 @@ import {
   TESTIMONIAL_BLOCK_TYPE,
 } from "@prefab/blocks";
 
+import { spacingInsertions } from "./spacing.js";
+
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "templates");
 
 type BlockSpec = { type: string; props: Record<string, unknown>; scrollReveal?: boolean };
@@ -744,7 +746,11 @@ async function generateTemplate(spec: TemplateSpec): Promise<void> {
   const siteId = newUlid();
   const pageId = newUlid();
 
-  const blocks: BlockNode[] = spec.blocks.map((b, index) => ({
+  const specBlocks = [...spec.blocks];
+  for (const [i, height] of spacingInsertions(spec.blocks).reverse()) {
+    specBlocks.splice(i, 0, { type: "spacer", props: { height } });
+  }
+  const blocks: BlockNode[] = specBlocks.map((b, index) => ({
     id: newUlid(),
     type: b.type,
     parent: null,

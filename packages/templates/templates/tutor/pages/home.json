@@ -48,6 +48,17 @@
       "scrollReveal": true
     },
     {
+      "id": "01MAH6W50RWZZV5Z17EN7NJD5W",
+      "type": "spacer",
+      "parent": null,
+      "order": 2500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "section"
+      },
+      "responsive": {}
+    },
+    {
       "id": "01M136AM1BQNKNDK22NK9PM45C",
       "type": "heading",
       "parent": null,
@@ -90,6 +101,17 @@
       "responsive": {}
     },
     {
+      "id": "01MAH6W50RG9CJCCAXT09GE0NY",
+      "type": "spacer",
+      "parent": null,
+      "order": 4500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "lg"
+      },
+      "responsive": {}
+    },
+    {
       "id": "01M136AM1B9CB2N036BT61BV96",
       "type": "faq",
       "parent": null,
@@ -110,6 +132,17 @@
             "answer": "Primarily ages 10 to 18, across primary through to exam-year students."
           }
         ]
+      },
+      "responsive": {}
+    },
+    {
+      "id": "01MAH6W50RAPT2AN9FZ6XQJDV8",
+      "type": "spacer",
+      "parent": null,
+      "order": 5500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "lg"
       },
       "responsive": {}
     },

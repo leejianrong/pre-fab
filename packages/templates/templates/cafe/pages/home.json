@@ -44,6 +44,17 @@
       "scrollReveal": true
     },
     {
+      "id": "01MAH6W50K42T6YS7M7WQQCBS7",
+      "type": "spacer",
+      "parent": null,
+      "order": 2500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "section"
+      },
+      "responsive": {}
+    },
+    {
       "id": "01M136AM1E82KHCPZYQGNVQTVD",
       "type": "heading",
       "parent": null,
@@ -112,6 +123,17 @@
       "responsive": {}
     },
     {
+      "id": "01MAH6W50KBXDD1C9B2PD5VXK0",
+      "type": "spacer",
+      "parent": null,
+      "order": 5500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "lg"
+      },
+      "responsive": {}
+    },
+    {
       "id": "01M136AM1E63BNDTDGMVFFBR4S",
       "type": "mapembed",
       "parent": null,
@@ -120,6 +142,17 @@
       "props": {
         "query": "5th Ave & Elm St",
         "height": "md"
+      },
+      "responsive": {}
+    },
+    {
+      "id": "01MAH6W50KCKVSFADSQV2YM5HQ",
+      "type": "spacer",
+      "parent": null,
+      "order": 6500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "lg"
       },
       "responsive": {}
     },
