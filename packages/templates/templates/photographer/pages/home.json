@@ -86,7 +86,8 @@
             "src": "https://images.unsplash.com/photo-1522673607200-164d1b6ce486?w=600&q=65",
             "alt": "Studio portrait"
           }
-        ]
+        ],
+        "aspect": "landscape"
       },
       "responsive": {}
     },

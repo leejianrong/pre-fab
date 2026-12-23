@@ -106,7 +106,8 @@
             "src": "https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=600&q=65",
             "alt": "Pastries in a display case"
           }
-        ]
+        ],
+        "aspect": "landscape"
       },
       "responsive": {}
     },

@@ -137,7 +137,8 @@
             "src": "https://images.unsplash.com/photo-1552196563-55cd4e45efb3?w=600&q=65",
             "alt": "A student in a seated stretch on a sunlit wooden studio floor"
           }
-        ]
+        ],
+        "aspect": "landscape"
       },
       "responsive": {}
     },

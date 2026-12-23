@@ -49,4 +49,18 @@ describe("Gallery block", () => {
     expect(css).toContain("!important");
     expect(css).toContain(`[data-pf-block-id="${id}"]`);
   });
+
+  it("crops every image to one shape when aspect is set (PRE-84), and leaves natural alone", () => {
+    const cropped = renderToStaticMarkup(createElement(Gallery, { ...galleryDefaultProps, aspect: "landscape" }));
+    expect(cropped).toContain("aspect-ratio:4 / 3");
+    expect(cropped).toContain("object-fit:cover");
+    const natural = renderToStaticMarkup(createElement(Gallery, galleryDefaultProps));
+    expect(natural).not.toContain("aspect-ratio");
+  });
+
+  it("props schema defaults aspect to natural so existing sites are unchanged", () => {
+    const { aspect: _drop, ...legacy } = galleryDefaultProps;
+    expect(GalleryPropsSchema.parse(legacy).aspect).toBe("natural");
+    expect(GalleryPropsSchema.safeParse({ ...galleryDefaultProps, aspect: "wide" }).success).toBe(false);
+  });
 });
