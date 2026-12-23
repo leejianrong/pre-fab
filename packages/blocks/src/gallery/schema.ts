@@ -24,6 +24,12 @@ export const GalleryPropsSchema = z
      * `columnsProperty` on `<ResponsiveStyle>` (see Gallery.tsx).
      */
     columns: z.number().int().min(1).max(4).default(3),
+    /**
+     * PRE-84: crop every image to one shape so a mixed set of photos tiles
+     * evenly instead of leaving dead space under the shorter ones. "natural"
+     * keeps each image's own ratio (the original behaviour).
+     */
+    aspect: z.enum(["natural", "square", "landscape", "portrait"]).default("natural"),
   })
   .strict();
 
@@ -39,6 +45,7 @@ export const galleryDefaultProps: GalleryProps = {
     { src: "https://placehold.co/600x600", alt: "" },
   ],
   columns: 3,
+  aspect: "natural",
 };
 
 export const galleryBlockDefinition: BlockTypeDefinition<GalleryProps> = {
