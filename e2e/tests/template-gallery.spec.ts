@@ -20,11 +20,12 @@ async function forkTemplate(page: import("@playwright/test").Page, slugSuffix: s
 // contract, exercised end to end through the real gallery UI rather than
 // only at the API layer (covered separately in apps/api's integration
 // tests).
-test("forking a template shows a guided first-edit banner and the template's real content", async ({ page }) => {
+test("forking a template shows a guided first-run checklist and the template's real content", async ({ page }) => {
   await loginInBrowser(page);
   await forkTemplate(page, `${Date.now()}`);
 
-  await expect(page.getByText(/try editing the heading below/i)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Get started" })).toBeVisible();
+  await expect(page.getByText("Edit the headline")).toBeVisible();
 
   const frame = canvasFrame(page);
   await expect(frame.getByText(ORIGINAL_HEADING)).toBeVisible({ timeout: 15_000 });

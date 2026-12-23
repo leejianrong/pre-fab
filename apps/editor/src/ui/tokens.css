@@ -697,3 +697,36 @@ a {
   font-size: var(--md-sys-typescale-body-small-size, 0.75rem);
   color: var(--md-sys-color-on-surface-variant);
 }
+
+/* PRE-85: first-run checklist */
+.pf-first-run {
+  display: flex;
+  align-items: center;
+  gap: var(--md-sys-spacing-3, 0.75rem);
+  padding: 0.5rem 1rem;
+  background: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  font-family: var(--md-ref-typeface-plain);
+  font-size: var(--md-sys-typescale-body-medium-size);
+}
+.pf-first-run-steps {
+  display: flex;
+  flex: 1;
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pf-first-run-step.is-done {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+.pf-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
