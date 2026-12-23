@@ -45,6 +45,17 @@
       "scrollReveal": true
     },
     {
+      "id": "01MAH6W50MYFHGZZEJ6M2E9P5F",
+      "type": "spacer",
+      "parent": null,
+      "order": 2500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "section"
+      },
+      "responsive": {}
+    },
+    {
       "id": "01M136AM1P6VN8PEVVC06PG6FS",
       "type": "heading",
       "parent": null,
@@ -68,6 +79,17 @@
         "html": "12:00 — Gates open, food trucks and market stalls\n\n14:00 — Main stage opening set\n\n17:00 — Community stage: local bands and spoken word\n\n20:00 — Headline performance, riverside stage",
         "size": "body",
         "align": "left"
+      },
+      "responsive": {}
+    },
+    {
+      "id": "01MAH6W50MMDJAFFTG23TAJP7Z",
+      "type": "spacer",
+      "parent": null,
+      "order": 4500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "section"
       },
       "responsive": {}
     },
@@ -114,6 +136,17 @@
       "responsive": {}
     },
     {
+      "id": "01MAH6W50MVKS8BK1JX9D5HQWA",
+      "type": "spacer",
+      "parent": null,
+      "order": 6500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "lg"
+      },
+      "responsive": {}
+    },
+    {
       "id": "01M136AM1PDQEEQHY0JA10P033",
       "type": "mapembed",
       "parent": null,
@@ -122,6 +155,17 @@
       "props": {
         "query": "Riverside Park amphitheatre",
         "height": "md"
+      },
+      "responsive": {}
+    },
+    {
+      "id": "01MAH6W50M9YF2V9K3PF5RWASS",
+      "type": "spacer",
+      "parent": null,
+      "order": 7500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "lg"
       },
       "responsive": {}
     },

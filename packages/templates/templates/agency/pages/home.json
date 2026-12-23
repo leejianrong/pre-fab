@@ -48,6 +48,17 @@
       "scrollReveal": true
     },
     {
+      "id": "01MAH6W50HY9AJ9C4NYNRWDX1M",
+      "type": "spacer",
+      "parent": null,
+      "order": 2500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "section"
+      },
+      "responsive": {}
+    },
+    {
       "id": "01M136AM1MPDBM98V2G9NZNS5R",
       "type": "heading",
       "parent": null,
@@ -86,6 +97,17 @@
             "href": ""
           }
         ]
+      },
+      "responsive": {}
+    },
+    {
+      "id": "01MAH6W50JGB1Y5ZD80NGE9809",
+      "type": "spacer",
+      "parent": null,
+      "order": 4500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "section"
       },
       "responsive": {}
     },
@@ -132,6 +154,17 @@
       "responsive": {}
     },
     {
+      "id": "01MAH6W50J3EQK9AKK1PR8D4KW",
+      "type": "spacer",
+      "parent": null,
+      "order": 6500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "lg"
+      },
+      "responsive": {}
+    },
+    {
       "id": "01M136AM1MA2SYZ0HRQ6119TFA",
       "type": "testimonial",
       "parent": null,
@@ -141,6 +174,17 @@
         "quote": "Northwind shipped in six weeks what our last agency quoted eighteen for.",
         "author": "Sam Okafor",
         "role": "CEO, Harbor Goods"
+      },
+      "responsive": {}
+    },
+    {
+      "id": "01MAH6W50JPRMAZ1WMDM4VK7VG",
+      "type": "spacer",
+      "parent": null,
+      "order": 7500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "lg"
       },
       "responsive": {}
     },
