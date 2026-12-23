@@ -29,12 +29,13 @@ import { BillingPanel } from "./BillingPanel.js";
 import { BookingsPanel } from "./BookingsPanel.js";
 import { AccountMenu } from "./AccountMenu.js";
 import { SectionPicker } from "./SectionPicker.js";
+import { FirstRunChecklist } from "./FirstRunChecklist.js";
+import { checklistProgress } from "./first-run-checklist.js";
 import { api } from "./api.js";
 import {
   Card,
   Dialog,
   FilledButton,
-  IconButton,
   LoadingIndicator,
   NavButton,
   OutlinedButton,
@@ -154,6 +155,7 @@ export function SiteEditor({
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
   const [showFirstRunBanner, setShowFirstRunBanner] = useState(Boolean(firstRun));
+  const [checklistData, setChecklistData] = useState<{ content: Array<{ type: string; props: Record<string, unknown> }> } | null>(null);
   // Whether this site had ever gone live before this component mounted —
   // set once, from the publish history fetched alongside the page. Drives
   // the one-time celebration below: a site's first publish only, never a
@@ -642,26 +644,10 @@ export function SiteEditor({
         }
       />
       {showFirstRunBanner ? (
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "0.75rem",
-            padding: "0.5rem 1rem",
-            background: "var(--md-sys-color-tertiary-container)",
-            color: "var(--md-sys-color-on-tertiary-container)",
-            borderBottom: "1px solid var(--md-sys-color-outline-variant)",
-            fontFamily: "var(--md-ref-typeface-plain)",
-            fontSize: "var(--md-sys-typescale-body-medium-size)",
-          }}
-        >
-          <span style={{ flex: 1 }}>
-            👋 Try editing the heading below, then hit <strong>Publish</strong> to make your site live.
-          </span>
-          <IconButton aria-label="Dismiss" onClick={() => setShowFirstRunBanner(false)}>
-            ✕
-          </IconButton>
-        </div>
+        <FirstRunChecklist
+          progress={checklistProgress(initialPuckData as never, checklistData, status === "published")}
+          onDismiss={() => setShowFirstRunBanner(false)}
+        />
       ) : null}
       <UnknownBlockList blocks={unknownBlocks} />
       {/* Audit H4: `dockedPanel` (computed above) sits beside the canvas as
@@ -716,6 +702,7 @@ export function SiteEditor({
               }}
               onChange={(data) => {
                 latestPuckData.current = data;
+                if (showFirstRunBanner) setChecklistData(data as never);
               }}
             />
           </FreeCanvasContext.Provider>
