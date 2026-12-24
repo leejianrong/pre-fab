@@ -19,6 +19,15 @@ collections, forms and submissions, self-host and eject, billing, and
 scheduling and bookings all work end to end. `SLICES.md` has the build log
 for each slice; `docs/adr/` has the decisions behind them.
 
+Milestone 2 added one-off and recurring BYO-Stripe payment blocks, event
+sign-up blocks, free-positioning layout and scroll-reveal animation.
+Milestone 3 added the storefront: a product catalogue with grid and detail
+blocks, cart and multi-item BYO-Stripe checkout, orders with inventory and
+fulfillment, and self-host/export support for all of it (ADR-0018, PRs
+#58-#61). A UAT gate followed: `tools/uat-driver` lets agents drive a live
+instance as a first-time user would (PR #63); the resulting findings were
+fixed in PRs #72-#84, with editor UI/UX audit fixes in PRs #85 and #86.
+
 One caveat runs across most of that list: several third-party integrations
 (Cloudflare, Stripe, Resend, Turnstile, Google Calendar, Microsoft 365) only
 ever run against an in-memory fake provider here, because no live account
@@ -202,6 +211,13 @@ BUNDLE_DIR=../../site DATA_DIR=./data npm run start
 
 See `apps/self-host/README.md` for configuration, Docker, backups and
 upgrades.
+
+`prefab export-bundle`/`prefab eject` read `BUNDLE_STORE_DIR` (default
+`.data/bundles`, resolved against wherever you run the CLI from). Against
+the local Docker dev stack, that must be the same directory
+`docker-compose.yml` bind-mounts for the `api` container — this repo's
+`.data/bundles` — or the build fails with an ENOENT; run these commands
+from the repo root, or set `BUNDLE_STORE_DIR` explicitly.
 
 ## Tests
 

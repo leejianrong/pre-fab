@@ -5,11 +5,11 @@ import type { CardGridProps } from "./schema.js";
 
 // KAN-1204 (docs/design-audit-2026-09.md §5): the card-width floor the
 // built-in mobile fallback (see IntrinsicGridFallback) collapses columns
-// against below 640px — wide enough that even a long, single unbreakable
+// against below 640px — wide enough (PRE-84: raised from 160 so a 375px phone gets one column, not two cramped ones) that even a long, single unbreakable
 // word (the actual root cause: "Mathematics" at fontSize.lg against a ~77px
 // card) has real room, with overflowWrap/wordBreak below as the backstop for
 // whatever's still too long.
-const MOBILE_MIN_CARD_PX = 160;
+const MOBILE_MIN_CARD_PX = 200;
 
 export function CardGrid(props: CardGridProps & BlockRenderProps) {
   const { cards, columns, blockId, responsive } = props;

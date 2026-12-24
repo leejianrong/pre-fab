@@ -11,6 +11,7 @@ export const API_MUTATIONS = [
   { name: "account.verifyEmail", method: "POST", path: "/v1/signup/verify" },
   { name: "site.create", method: "POST", path: "/v1/sites" },
   { name: "site.createFromTemplate", method: "POST", path: "/v1/templates/:templateId/use" },
+  { name: "site.clone", method: "POST", path: "/v1/sites/:siteId/clone" },
   { name: "theme.update", method: "PUT", path: "/v1/sites/:siteId/theme" },
   { name: "page.create", method: "POST", path: "/v1/sites/:siteId/pages" },
   { name: "page.write", method: "PUT", path: "/v1/sites/:siteId/pages/:pageId" },
@@ -43,6 +44,7 @@ export const API_MUTATIONS = [
   // dashboard-facing mutations are listed below.
   { name: "availability.set", method: "PUT", path: "/v1/sites/:siteId/availability" },
   { name: "booking.cancel", method: "POST", path: "/v1/sites/:siteId/bookings/:bookingId/cancel" },
+  { name: "booking.delete", method: "DELETE", path: "/v1/sites/:siteId/bookings/:bookingId" },
   { name: "calendar.connect", method: "POST", path: "/v1/sites/:siteId/calendar" },
   { name: "calendar.disconnect", method: "DELETE", path: "/v1/sites/:siteId/calendar" },
   // ---- KAN-1138: event sign-ups ----

@@ -2,14 +2,14 @@ import { defineRegistry } from "../registry.js";
 import { devLogin } from "./login.js";
 import { accountSignup, accountVerifyEmail } from "./account.js";
 import { siteCreate, siteGet, siteList } from "./site.js";
-import { templateList, siteCreateFromTemplate } from "./template.js";
+import { templateList, siteCreateFromTemplate, siteClone } from "./template.js";
 import { domainAdd, domainList, domainVerify, domainRemove } from "./domain.js";
 import { themeGet, themeSet } from "./theme.js";
 import { pageCreate, pageGet, pageList, pageWrite } from "./page.js";
 import { postCreate, postGet, postList, postWrite } from "./post.js";
 import { productCreate, productGet, productList, productWrite } from "./product.js";
 import { orderList, orderGet, orderExport, orderMarkShipped } from "./order.js";
-import { formConfigure, formGet, submissionList, submissionExport, submissionDelete } from "./form.js";
+import { formConfigure, formGet, submissionList, submissionExport, contactsExport, submissionGet, submissionDelete, webhookDeliveryList } from "./form.js";
 import { eventSignupWidgetGet, eventSignupList, eventSignupExport, eventSignupDelete } from "./event-signup.js";
 import { assetUpload, assetList } from "./asset.js";
 import { tokenCreate } from "./token.js";
@@ -25,7 +25,8 @@ import { eject } from "./eject.js";
 import { memberInvite, memberList, memberUpdateRole, memberRemove } from "./member.js";
 import { subscriptionGet, planUpgrade, planCancel } from "./plan.js";
 import { availabilitySet, availabilityGet } from "./availability.js";
-import { bookingList, bookingCancel } from "./booking.js";
+import { usageGet } from "./usage.js";
+import { bookingList, bookingGet, bookingDelete, bookingCancel } from "./booking.js";
 import { calendarConnect, calendarDisconnect, calendarStatus } from "./calendar.js";
 import { stripeConnect, stripeDisconnect, stripeStatus } from "./stripe-connect.js";
 
@@ -43,6 +44,7 @@ export const commandRegistry = defineRegistry([
   siteGet,
   templateList,
   siteCreateFromTemplate,
+  siteClone,
   domainAdd,
   domainList,
   domainVerify,
@@ -69,7 +71,10 @@ export const commandRegistry = defineRegistry([
   formGet,
   submissionList,
   submissionExport,
+  contactsExport,
+  submissionGet,
   submissionDelete,
+  webhookDeliveryList,
   eventSignupWidgetGet,
   eventSignupList,
   eventSignupExport,
@@ -95,11 +100,14 @@ export const commandRegistry = defineRegistry([
   memberUpdateRole,
   memberRemove,
   subscriptionGet,
+  usageGet,
   planUpgrade,
   planCancel,
   availabilitySet,
   availabilityGet,
   bookingList,
+  bookingGet,
+  bookingDelete,
   bookingCancel,
   calendarConnect,
   calendarDisconnect,
@@ -118,6 +126,7 @@ export {
   siteGet,
   templateList,
   siteCreateFromTemplate,
+  siteClone,
   domainAdd,
   domainList,
   domainVerify,
@@ -144,7 +153,10 @@ export {
   formGet,
   submissionList,
   submissionExport,
+  contactsExport,
+  submissionGet,
   submissionDelete,
+  webhookDeliveryList,
   eventSignupWidgetGet,
   eventSignupList,
   eventSignupExport,
@@ -170,11 +182,14 @@ export {
   memberUpdateRole,
   memberRemove,
   subscriptionGet,
+  usageGet,
   planUpgrade,
   planCancel,
   availabilitySet,
   availabilityGet,
   bookingList,
+  bookingGet,
+  bookingDelete,
   bookingCancel,
   calendarConnect,
   calendarDisconnect,

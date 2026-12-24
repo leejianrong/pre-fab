@@ -38,10 +38,22 @@
         "subheading": "Based in Lisbon, available worldwide.",
         "ctaLabel": "Enquire about a shoot",
         "ctaHref": "#contact",
-        "background": "background"
+        "background": "background",
+        "backgroundImage": "https://images.unsplash.com/photo-1511285560929-80b456fea0bc?w=1200&q=60"
       },
       "responsive": {},
       "scrollReveal": true
+    },
+    {
+      "id": "01MAH6W50Q08K9XQQZ7ZGZAXZN",
+      "type": "spacer",
+      "parent": null,
+      "order": 2500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "section"
+      },
+      "responsive": {}
     },
     {
       "id": "01M136AM18SSH97R4WH28Y0G14",
@@ -64,7 +76,7 @@
       "order": 4000,
       "schemaVersion": 1,
       "props": {
-        "columns": 3,
+        "columns": 2,
         "images": [
           {
             "src": "https://images.unsplash.com/photo-1519741497674-611481863552?w=600&q=65",
@@ -81,12 +93,20 @@
           {
             "src": "https://images.unsplash.com/photo-1465495976277-4387d4b0b4c6?w=600&q=65",
             "alt": "Outdoor engagement session"
-          },
-          {
-            "src": "https://images.unsplash.com/photo-1522673607200-164d1b6ce486?w=600&q=65",
-            "alt": "Studio portrait"
           }
-        ]
+        ],
+        "aspect": "landscape"
+      },
+      "responsive": {}
+    },
+    {
+      "id": "01MAH6W50QB9RYR1RNPDXNDFQX",
+      "type": "spacer",
+      "parent": null,
+      "order": 4500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "lg"
       },
       "responsive": {}
     },
@@ -100,6 +120,17 @@
         "quote": "Lena made our wedding day feel effortless. The photos are the thing we look at most from that whole year.",
         "author": "Marco & Julie",
         "role": ""
+      },
+      "responsive": {}
+    },
+    {
+      "id": "01MAH6W50Q4W2GF21RWTYYK3P1",
+      "type": "spacer",
+      "parent": null,
+      "order": 5500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "lg"
       },
       "responsive": {}
     },

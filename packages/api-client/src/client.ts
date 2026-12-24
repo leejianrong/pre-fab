@@ -1,4 +1,5 @@
 import type {
+  AccountSummary,
   Asset,
   ConfigureFormInput,
   ConflictDetails,
@@ -15,6 +16,8 @@ import type {
   ListProductsResult,
   ListSubmissionsQuery,
   ListSubmissionsResult,
+  ListWebhookDeliveriesQuery,
+  ListWebhookDeliveriesResult,
   PageDocument,
   PageSummary,
   PostDocument,
@@ -29,6 +32,7 @@ import type {
   SiteOutline,
   SiteRole,
   SiteSummary,
+  SiteUsage,
   Subscription,
   TemplateSummary,
   ThemeDocument,
@@ -52,6 +56,8 @@ import type {
   StripeConnectionStatus,
   ListPaymentsQuery,
   ListPaymentsResult,
+  ListSubscriptionsQuery,
+  ListSubscriptionsResult,
   ListOrdersQuery,
   ListOrdersResult,
   OrderWithItems,
@@ -247,6 +253,16 @@ export class ApiClient {
     return this.authRequest("/v1/signup/verify", { email, code });
   }
 
+  // ---- account.me / account.logout (audit H6) — not product mutations
+  // the CLI/MCP need parity for; see the API route comments. ----
+  getAccountMe(): Promise<AccountSummary> {
+    return this.request("GET", "/v1/account/me");
+  }
+
+  logout(): Promise<{ ok: true }> {
+    return this.request("POST", "/v1/logout");
+  }
+
   // ---- template.list / site.createFromTemplate (Slice 3, ADR-0011) ----
   listTemplates(): Promise<TemplateSummary[]> {
     return this.request("GET", "/v1/templates");
@@ -254,6 +270,10 @@ export class ApiClient {
 
   createSiteFromTemplate(templateId: string, input: { slug: string; name: string }): Promise<CreateSiteFromTemplateResult> {
     return this.request("POST", `/v1/templates/${templateId}/use`, input);
+  }
+
+  cloneSite(siteId: string, input: { slug: string; name: string }): Promise<{ site: SiteSummary; pages: PageDocument[]; clonedFrom: string }> {
+    return this.request("POST", `/v1/sites/${siteId}/clone`, input);
   }
 
   // ---- domain.add / domain.list / domain.verify / domain.remove (Slice 4) ----
@@ -414,12 +434,33 @@ export class ApiClient {
     return this.requestText("GET", `/v1/sites/${siteId}/forms/${formId}/submissions/export?format=csv`);
   }
 
+  exportContactsCsv(siteId: string): Promise<string> {
+    return this.requestText("GET", `/v1/sites/${siteId}/contacts/export?format=csv`);
+  }
+
+  exportContactsJson(siteId: string): Promise<Array<{ email: string; firstSeenAt: string; forms: string[] }>> {
+    return this.request("GET", `/v1/sites/${siteId}/contacts/export?format=json`);
+  }
+
   exportSubmissionsJson(siteId: string, formId: string): Promise<Array<{ id: string; createdAt: string; notifyStatus: string; values: Record<string, unknown> }>> {
     return this.request("GET", `/v1/sites/${siteId}/forms/${formId}/submissions/export?format=json`);
   }
 
+  getSubmission(siteId: string, formId: string, submissionId: string): Promise<{ id: string; siteId: string; formId: string; values: Record<string, unknown>; ip: string | null; notifyStatus: string; notifyError: string | null; createdAt: string }> {
+    return this.request("GET", `/v1/sites/${siteId}/forms/${formId}/submissions/${submissionId}`);
+  }
+
   deleteSubmission(siteId: string, formId: string, submissionId: string): Promise<{ removed: true }> {
     return this.request("DELETE", `/v1/sites/${siteId}/forms/${formId}/submissions/${submissionId}`);
+  }
+
+  // ---- webhookDelivery.list (KAN-1264) ----
+  listWebhookDeliveries(siteId: string, formId: string, query: ListWebhookDeliveriesQuery = {}): Promise<ListWebhookDeliveriesResult> {
+    const params = new URLSearchParams();
+    if (query.limit !== undefined) params.set("limit", String(query.limit));
+    if (query.offset !== undefined) params.set("offset", String(query.offset));
+    const qs = params.toString();
+    return this.request("GET", `/v1/sites/${siteId}/forms/${formId}/webhook-deliveries${qs ? `?${qs}` : ""}`);
   }
 
   // ---- eventSignupWidget.get / eventSignup.list / eventSignup.export / eventSignup.delete (KAN-1138) ----
@@ -468,6 +509,10 @@ export class ApiClient {
   }
 
   // ---- plan.upgrade / plan.cancel / subscription.get (Slice 8, ADR-0012) ----
+  getSiteUsage(siteId: string): Promise<SiteUsage> {
+    return this.request("GET", `/v1/sites/${siteId}/usage`);
+  }
+
   getSubscription(): Promise<Subscription> {
     return this.request("GET", "/v1/account/subscription");
   }
@@ -490,6 +535,14 @@ export class ApiClient {
   }
 
   // ---- booking.list / booking.cancel (Slice 9) ----
+  getBooking(siteId: string, bookingId: string): Promise<Booking> {
+    return this.request("GET", `/v1/sites/${siteId}/bookings/${bookingId}`);
+  }
+
+  deleteBooking(siteId: string, bookingId: string): Promise<{ removed: true }> {
+    return this.request("DELETE", `/v1/sites/${siteId}/bookings/${bookingId}`);
+  }
+
   listBookings(siteId: string, query: ListBookingsQuery = {}): Promise<ListBookingsResult> {
     const params = new URLSearchParams();
     if (query.limit !== undefined) params.set("limit", String(query.limit));
@@ -536,6 +589,15 @@ export class ApiClient {
     if (query.offset !== undefined) params.set("offset", String(query.offset));
     const qs = params.toString();
     return this.request("GET", `/v1/sites/${siteId}/payment-blocks/${blockId}/payments${qs ? `?${qs}` : ""}`);
+  }
+
+  // ---- subscription.list (KAN-1154 part 2) — mirrors listPayments exactly. ----
+  listSubscriptions(siteId: string, blockId: string, query: ListSubscriptionsQuery = {}): Promise<ListSubscriptionsResult> {
+    const params = new URLSearchParams();
+    if (query.limit !== undefined) params.set("limit", String(query.limit));
+    if (query.offset !== undefined) params.set("offset", String(query.offset));
+    const qs = params.toString();
+    return this.request("GET", `/v1/sites/${siteId}/subscription-blocks/${blockId}/subscriptions${qs ? `?${qs}` : ""}`);
   }
 
   // ---- order.list / order.get / order.export / order.markShipped

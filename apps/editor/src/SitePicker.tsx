@@ -2,13 +2,16 @@ import { useEffect, useState, type CSSProperties } from "react";
 import type { SiteSummary } from "@prefab/api-client";
 import { TemplateGallery } from "./TemplateGallery.js";
 import { OnboardingWizard } from "./OnboardingWizard.js";
+import { AccountMenu } from "./AccountMenu.js";
 import { api } from "./api.js";
-import { Card, FilledButton, TextField } from "./ui/index.js";
+import { Card, FilledButton, OutlinedButton, TextField } from "./ui/index.js";
 
 export function SitePicker({
   onSiteSelected,
+  onLoggedOut,
 }: {
   onSiteSelected: (siteId: string, opts?: { firstRun?: boolean }) => void;
+  onLoggedOut: () => void;
 }) {
   const [sites, setSites] = useState<SiteSummary[] | null>(null);
   const [slug, setSlug] = useState("");
@@ -38,16 +41,41 @@ export function SitePicker({
     }
   }
 
+  // PRE-78: duplicate a site (theme + pages, fresh ids) under a new name.
+  async function duplicateSite(site: SiteSummary) {
+    const copyName = window.prompt("Name for the copy", `${site.name} copy`)?.trim();
+    if (!copyName) return;
+    const copySlug = `${copyName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 55)}-${Math.random().toString(36).slice(2, 6)}`;
+    setError(null);
+    try {
+      const result = await api.cloneSite(site.id, { slug: copySlug, name: copyName });
+      setSites((prev) => [...(prev ?? []), result.site]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  const accountBar = (
+    <div style={{ display: "flex", justifyContent: "flex-end", padding: "0.75rem 1rem 0" }}>
+      <AccountMenu onLoggedOut={onLoggedOut} />
+    </div>
+  );
+
   if (wizardOpen) {
     return (
-      <div style={{ maxWidth: 480, margin: "4rem auto" }}>
-        <OnboardingWizard onSiteCreated={onSiteSelected} onCancel={() => setWizardOpen(false)} />
-      </div>
+      <>
+        {accountBar}
+        <div style={{ maxWidth: 480, margin: "4rem auto" }}>
+          <OnboardingWizard onSiteCreated={onSiteSelected} onCancel={() => setWizardOpen(false)} />
+        </div>
+      </>
     );
   }
 
   return (
-    <div style={{ maxWidth: 480, margin: "4rem auto", padding: "0 1rem", display: "grid", gap: "1.5rem" }}>
+    <>
+      {accountBar}
+      <div style={{ maxWidth: 480, margin: "4rem auto", padding: "0 1rem", display: "grid", gap: "1.5rem" }}>
       <div>
         <h2 className="pf-section-title">Your sites</h2>
         {sites === null ? (
@@ -57,10 +85,13 @@ export function SitePicker({
         ) : (
           <ul style={{ listStyle: "none", padding: 0, display: "grid", gap: "0.5rem" }}>
             {sites.map((site) => (
-              <li key={site.id}>
-                <Card interactive onClick={() => onSiteSelected(site.id)}>
+              <li key={site.id} style={{ display: "flex", gap: "0.5rem", alignItems: "stretch" }}>
+                <Card interactive onClick={() => onSiteSelected(site.id)} style={{ flex: 1 }}>
                   {site.name} <span style={{ color: "var(--md-sys-color-on-surface-variant)" }}>({site.slug})</span>
                 </Card>
+                <OutlinedButton onClick={() => void duplicateSite(site)}>
+                  Duplicate
+                </OutlinedButton>
               </li>
             ))}
           </ul>
@@ -93,6 +124,7 @@ export function SitePicker({
         </FilledButton>
         {error ? <p className="pf-error-text">{error}</p> : null}
       </form>
-    </div>
+      </div>
+    </>
   );
 }

@@ -41,6 +41,8 @@ import {
   TESTIMONIAL_BLOCK_TYPE,
 } from "@prefab/blocks";
 
+import { spacingInsertions } from "./spacing.js";
+
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "templates");
 
 type BlockSpec = { type: string; props: Record<string, unknown>; scrollReveal?: boolean };
@@ -182,6 +184,7 @@ const TEMPLATES: TemplateSpec[] = [
         type: GALLERY_BLOCK_TYPE,
         props: {
           columns: 3,
+          aspect: "landscape",
           images: [
             { src: "https://images.unsplash.com/photo-1519741497674-611481863552?w=900&q=80", alt: "Wedding couple embracing outdoors" },
             { src: "https://images.unsplash.com/photo-1511285560929-80b456fea0bc?w=900&q=80", alt: "Portrait in natural light" },
@@ -335,6 +338,7 @@ const TEMPLATES: TemplateSpec[] = [
         type: GALLERY_BLOCK_TYPE,
         props: {
           columns: 3,
+          aspect: "landscape",
           images: [
             { src: "https://images.unsplash.com/photo-1445116572660-236099ec97a0?w=900&q=80", alt: "Latte art on a wooden table" },
             { src: "https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=900&q=80", alt: "Café interior seating area" },
@@ -694,6 +698,7 @@ const TEMPLATES: TemplateSpec[] = [
         type: GALLERY_BLOCK_TYPE,
         props: {
           columns: 3,
+          aspect: "landscape",
           images: [
             { src: "https://images.unsplash.com/photo-1545205597-3d9d02c29597?w=900&q=80", alt: "A group class in tree pose on the beach at low tide" },
             { src: "https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=900&q=80", alt: "A student seated in meditation as the sun rises behind them" },
@@ -741,7 +746,11 @@ async function generateTemplate(spec: TemplateSpec): Promise<void> {
   const siteId = newUlid();
   const pageId = newUlid();
 
-  const blocks: BlockNode[] = spec.blocks.map((b, index) => ({
+  const specBlocks = [...spec.blocks];
+  for (const [i, height] of spacingInsertions(spec.blocks).reverse()) {
+    specBlocks.splice(i, 0, { type: "spacer", props: { height } });
+  }
+  const blocks: BlockNode[] = specBlocks.map((b, index) => ({
     id: newUlid(),
     type: b.type,
     parent: null,

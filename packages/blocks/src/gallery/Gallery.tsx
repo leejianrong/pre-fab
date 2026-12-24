@@ -10,8 +10,11 @@ import type { GalleryProps } from "./schema.js";
 // cards did, which is exactly as un-intentional here.
 const MOBILE_MIN_IMAGE_PX = 140;
 
+const ASPECT_RATIO = { natural: undefined, square: "1 / 1", landscape: "4 / 3", portrait: "3 / 4" } as const;
+
 export function Gallery(props: GalleryProps & BlockRenderProps) {
-  const { images, columns, blockId, responsive } = props;
+  const { images, columns, aspect, blockId, responsive } = props;
+  const ratio = ASPECT_RATIO[aspect];
 
   const gridStyle: CSSProperties = {
     display: "grid",
@@ -36,7 +39,16 @@ export function Gallery(props: GalleryProps & BlockRenderProps) {
           className="pf-gallery-img"
           src={image.src}
           alt={image.alt}
-          style={{ width: "100%", height: "auto", display: "block", borderRadius: cssVar("radius", "card") }}
+          // PRE-88: a gallery sits below the hero, so it must not compete with it for bandwidth.
+          loading="lazy"
+          decoding="async"
+          style={{
+            width: "100%",
+            height: "auto",
+            display: "block",
+            borderRadius: cssVar("radius", "card"),
+            ...(ratio ? { aspectRatio: ratio, objectFit: "cover" as const } : {}),
+          }}
         />
       ))}
     </div>

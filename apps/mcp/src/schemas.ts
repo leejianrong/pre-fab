@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BlockListSchema, FulfillmentTypeSchema, LayoutModeSchema, PostStatusSchema, ProductStatusSchema, ThemeTokensSchema } from "@prefab/schema";
+import { BlockListSchema, FulfillmentTypeSchema, LayoutModeSchema, PageSeoSchema, PostStatusSchema, ProductStatusSchema, ThemeTokensSchema } from "@prefab/schema";
 
 /**
  * MCP tool input shapes — one per command in @prefab/commands' registry.
@@ -19,6 +19,7 @@ export const schemas = {
   "site.get": { siteId: z.string() },
 
   "template.list": {},
+  "site.clone": { siteId: z.string(), slug: z.string().min(1), name: z.string().min(1) },
   "site.createFromTemplate": { templateId: z.string().min(1), slug: z.string().min(1), name: z.string().min(1) },
 
   "domain.add": { siteId: z.string(), hostname: z.string().min(1) },
@@ -42,6 +43,8 @@ export const schemas = {
     // this tool without ever hearing about free positioning behaves exactly
     // as before.
     layoutMode: LayoutModeSchema.optional(),
+    // PRE-82: omit to keep the stored value, {} to clear.
+    seo: PageSeoSchema.optional(),
     expectedVersion: z.number().int().nonnegative(),
   },
 
@@ -139,8 +142,11 @@ export const schemas = {
   },
   "form.get": { siteId: z.string(), formId: z.string() },
   "submission.list": { siteId: z.string(), formId: z.string(), limit: z.number().int().optional(), offset: z.number().int().optional() },
+  "contacts.export": { siteId: z.string(), format: z.enum(["csv", "json"]).optional() },
   "submission.export": { siteId: z.string(), formId: z.string(), format: z.enum(["csv", "json"]).optional() },
+  "submission.get": { siteId: z.string(), formId: z.string(), submissionId: z.string() },
   "submission.delete": { siteId: z.string(), formId: z.string(), submissionId: z.string() },
+  "webhookDelivery.list": { siteId: z.string(), formId: z.string(), limit: z.number().int().optional(), offset: z.number().int().optional() },
 
   "eventSignupWidget.get": { siteId: z.string(), widgetId: z.string() },
   "eventSignup.list": { siteId: z.string(), widgetId: z.string(), limit: z.number().int().optional(), offset: z.number().int().optional() },
@@ -194,7 +200,10 @@ export const schemas = {
   },
   "availability.get": { siteId: z.string() },
 
+  "usage.get": { siteId: z.string() },
   "booking.list": { siteId: z.string(), limit: z.number().int().optional(), offset: z.number().int().optional(), status: z.enum(["confirmed", "canceled"]).optional() },
+  "booking.get": { siteId: z.string(), bookingId: z.string() },
+  "booking.delete": { siteId: z.string(), bookingId: z.string() },
   "booking.cancel": { siteId: z.string(), bookingId: z.string() },
 
   "calendar.connect": { siteId: z.string(), provider: z.enum(["google", "microsoft"]), authorizationCode: z.string().optional(), redirectUri: z.string().optional() },

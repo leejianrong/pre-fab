@@ -13,6 +13,7 @@ import {
   setVerificationCode,
   markEmailVerified,
   createSession,
+  deleteSessionByTokenHash,
   createApiToken,
   createSite,
   getSite,
@@ -23,6 +24,9 @@ import {
   createPage,
   getPageDocument,
   writePageDocument,
+  // KAN-1272: classifying a raw pg error is @prefab/db's job, not this
+  // file's — see that package's pg-errors.ts.
+  isUniqueViolation,
   listPagesForSite,
   createPost,
   getPost,
@@ -54,10 +58,13 @@ import {
   getForm,
   upsertFormSettings,
   getFormSettings,
+  getSiteUsage,
   listSubmissions,
   listAllSubmissionsForExport,
+  listContactsForSite,
   getSubmission,
   deleteSubmission,
+  listWebhookDeliveries,
   addSiteMember,
   getSiteMemberRole,
   listSiteMembers,
@@ -74,6 +81,7 @@ import {
   upsertPublishedBookingWidget,
   listBookings,
   getBooking,
+  deleteBooking,
   getCalendarConnection,
   upsertCalendarConnection,
   deleteCalendarConnection,
@@ -153,6 +161,7 @@ import {
   createCartCheckout,
   type TurnstileVerifier,
 } from "@prefab/runtime";
+import { API_VERSION, buildOpenApiDocument, type RegisteredRoute } from "./openapi.js";
 import { ApiError, conflict, forbidden, notFound, planRequired, rateLimited, unauthorized, validationError } from "./errors.js";
 import { API_MUTATIONS } from "./mutations.js";
 import { resolvePrincipal, authorizeSite, SESSION_COOKIE, type Principal } from "./lib/auth.js";
@@ -231,6 +240,7 @@ import {
   WriteProductBodySchema,
   ListProductsQuerySchema,
   ListSubmissionsQuerySchema,
+  ListWebhookDeliveriesQuerySchema,
   SignupBodySchema,
   SubmitFormBodySchema,
   UpdateThemeBodySchema,
@@ -264,6 +274,30 @@ import {
   MarkOrderItemShippedBodySchema,
   AdvanceFakeCartBodySchema,
 } from "./schemas.js";
+
+/** The one prefix under which routes are visitor-facing rather than owner-facing (ADR-0007/ADR-0010). */
+const RUNTIME_API_PREFIX = "/v1/runtime/";
+
+/**
+ * Does this request target the visitor-facing runtime API? Decides which of
+ * the server's two CORS policies applies (see the `cors` registration in
+ * `buildApp`, KAN-1255).
+ *
+ * Takes the raw request target rather than the matched route pattern on
+ * purpose: a preflight for a runtime route with no hand-written OPTIONS
+ * handler would match @fastify/cors's own `OPTIONS *` catch-all, and the
+ * pattern would then read `*`, quietly downgrading that route to the
+ * control-plane policy. Dot segments are rejected because they must never be
+ * able to make a control-plane route *look* like a runtime one — Fastify's
+ * router matches the target literally and never normalizes them away, so
+ * such a path 404s anyway, but the wildcard policy should not be reachable
+ * by anything but a genuine runtime path.
+ */
+export function isRuntimeApiPath(requestUrl: string): boolean {
+  const path = requestUrl.split(/[?#]/, 1)[0] ?? "";
+  if (!path.startsWith(RUNTIME_API_PREFIX)) return false;
+  return !path.split("/").some((segment) => segment === "." || segment === "..");
+}
 
 export interface AppDeps {
   pool: Pool;
@@ -352,6 +386,13 @@ async function serveBundleFile(
   contentHash: string,
   wildcardPath: string,
   reply: FastifyReply,
+  /**
+   * KAN-1262: the request's own path, used only to build the
+   * directory-redirect `Location` below. Optional so a caller with no
+   * meaningful URL of its own simply gets a clean 404 for a bare directory
+   * instead of a redirect.
+   */
+  requestUrl?: string,
 ): Promise<FastifyReply> {
   const relativePath = wildcardPath === "" || wildcardPath.endsWith("/") ? `${wildcardPath}index.html` : wildcardPath;
   const bundleDir = path.join(bundleStoreDir, contentHash);
@@ -359,13 +400,34 @@ async function serveBundleFile(
   if (!filePath.startsWith(bundleDir)) {
     throw notFound("not found");
   }
+  let stats;
   try {
-    await stat(filePath);
+    stats = await stat(filePath);
   } catch {
     throw notFound("not found");
   }
+  // KAN-1262: Astro builds in directory format, so every page route is a
+  // directory holding an `index.html`. A request for the bare directory
+  // path (`/shop`, no trailing slash) lands here with `stat` *succeeding*
+  // — a directory is a perfectly good stat target — and used to fall
+  // straight through to `createReadStream` on a directory, which Fastify
+  // rejects at send time as FST_ERR_REP_INVALID_PAYLOAD_TYPE: an opaque
+  // 500 for what every real static file server answers with a redirect to
+  // the canonical trailing-slash form. So: redirect, which also silently
+  // repairs any other non-trailing-slash link a bundle might carry.
+  if (stats.isDirectory()) {
+    if (requestUrl === undefined) throw notFound("not found");
+    const [pathname = "", query] = splitQuery(requestUrl);
+    return reply.redirect(`${pathname}/${query === undefined ? "" : `?${query}`}`, 302);
+  }
   reply.type(BUNDLE_CONTENT_TYPE_BY_EXTENSION[path.extname(filePath)] ?? "application/octet-stream");
   return reply.send(createReadStream(filePath));
+}
+
+/** `["/shop", undefined]` or `["/shop", "a=1"]` — the query string is carried through the directory redirect above rather than dropped. */
+function splitQuery(url: string): [string, string | undefined] {
+  const index = url.indexOf("?");
+  return index === -1 ? [url, undefined] : [url.slice(0, index), url.slice(index + 1)];
 }
 
 async function siteManifestFor(client: PoolClient, site: SiteRow): Promise<SiteManifest> {
@@ -498,7 +560,22 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   // above that so a legitimately-sized upload never hits Fastify's own
   // body-size rejection before reaching UploadAssetBodySchema's own,
   // precise byte-size validation.
-  const app = Fastify({ logger: false, bodyLimit: 12 * 1024 * 1024 });
+  // `logger: false` used to mean `app.log.error(error)` in the catch-all
+  // error handler below was a silent no-op — every unhandled 500 vanished
+  // with zero trace anywhere (not stdout, not a log shipper). `true` gives
+  // Fastify its default pino instance piped to stdout.
+  const app = Fastify({ logger: true, bodyLimit: 12 * 1024 * 1024 });
+
+  // PRE-73: the OpenAPI document is generated from the routes actually
+  // registered, so this hook must run before the first route below.
+  const registeredRoutes: RegisteredRoute[] = [];
+  app.addHook("onRoute", (route) => {
+    for (const method of Array.isArray(route.method) ? route.method : [route.method]) registeredRoutes.push({ method, url: route.url });
+  });
+  app.addHook("onSend", async (_request, reply) => {
+    reply.header("x-prefab-api-version", API_VERSION);
+  });
+  app.get("/v1/openapi.json", async () => buildOpenApiDocument(registeredRoutes));
   const { sender: email, outbox: emailOutbox } = createOutboxEmailSender();
   const formEmailSender = deps.formEmailSender ?? createEmailSender(email);
   const formNotifier = new EmailFormNotifier(formEmailSender);
@@ -531,13 +608,45 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   });
 
   app.register(cookie);
-  // The editor SPA runs on its own Vite dev-server origin (ADR-0004 —
-  // Puck lives in a Vite React SPA, never inside Astro) and authenticates
-  // via cookie, so credentialed cross-origin requests must be explicitly
-  // allowed rather than left to the default same-origin browser behaviour.
+  // Two CORS policies live on this one server, and which one applies is a
+  // property of the *route*, not of the request's origin (KAN-1255):
+  //
+  //  - Control plane (everything else). The editor SPA runs on its own Vite
+  //    dev-server origin (ADR-0004 — Puck lives in a Vite React SPA, never
+  //    inside Astro) and authenticates via cookie, so credentialed
+  //    cross-origin requests must be explicitly allowed rather than left to
+  //    the default same-origin browser behaviour — and only from
+  //    EDITOR_ORIGIN, since `credentials: true` makes a permissive origin a
+  //    session-theft hole.
+  //  - `/v1/runtime/*` (ADR-0007/ADR-0010). The visitor-facing writes a
+  //    published site makes: form submissions, bookings, event sign-ups,
+  //    payment/subscription/cart checkout. These carry no cookie and no
+  //    principal (they are gated by per-site/per-IP rate limiting and
+  //    Turnstile instead), and the calling origin — <slug>.<platformHost>
+  //    or a customer's own custom domain — is never known in advance, so
+  //    the policy is wildcard-origin *without* credentials.
+  //
+  // @fastify/cors answers every preflight from a single global onRequest
+  // hook, deliberately: it must reply before any auth plugin, since the
+  // browser strips auth headers from a preflight. That hook is app-wide and
+  // cannot be excluded per-route without moving routes into a sibling
+  // encapsulation context, so the per-request `delegator` is how one hook
+  // serves both policies. Before KAN-1255 the single EDITOR_ORIGIN policy
+  // answered runtime preflights too, replying 204 with no
+  // access-control-allow-origin header — which a browser reads as a refusal,
+  // silently breaking every visitor-facing write from any real
+  // published-site domain. The hand-written OPTIONS routes the runtime
+  // section used to carry never ran: that hook always got there first. They
+  // are gone now, so there is one CORS mechanism here and not two.
+  const editorOrigins = (process.env.EDITOR_ORIGIN ?? "http://localhost:5173").split(",");
   app.register(cors, {
-    origin: (process.env.EDITOR_ORIGIN ?? "http://localhost:5173").split(","),
-    credentials: true,
+    delegator(request, done) {
+      if (isRuntimeApiPath(request.url)) {
+        done(null, { origin: "*", credentials: false });
+        return;
+      }
+      done(null, { origin: editorOrigins, credentials: true });
+    },
   });
 
   // Unauthenticated on purpose — a readiness probe (e2e's webServer check,
@@ -651,6 +760,36 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     return { accountId: verified.id };
   });
 
+  // ---- account.me (audit H6) — lets the editor show who's signed in, for
+  // a header account menu; nothing here needs write access, so this is a
+  // query, not a mutation (not in API_MUTATIONS/mutations.ts). ----
+  app.get("/v1/account/me", async (request) => {
+    const principal = await requirePrincipal(request);
+    if (principal.kind !== "session") throw forbidden("only a signed-in session has an account to describe");
+    const account = await withTenantContext(pool, {}, (client) => getAccount(client, principal.accountId));
+    if (!account) throw notFound("account not found");
+    return { id: account.id, email: account.email };
+  });
+
+  // ---- account.logout (audit H6) ----
+  // Not a control-plane mutation the CLI/MCP need parity for (ADR-0003 /
+  // Invariant 1) — the same reasoning `/v1/dev/login` is already exempt
+  // from API_MUTATIONS: this is about a *browser cookie session*, and the
+  // CLI/MCP never have one (Bearer tokens only, no login/logout concept
+  // to begin with). Revokes the session server-side, not just the
+  // browser's cookie, so a copied/stolen cookie stops working immediately
+  // rather than lingering until its natural 30-day expiry. Safe to call
+  // with no session at all — signing out an already-signed-out browser is
+  // a no-op, not an error.
+  app.post("/v1/logout", async (request, reply) => {
+    const cookieToken = (request as FastifyRequest & { cookies: Record<string, string | undefined> }).cookies[SESSION_COOKIE];
+    if (cookieToken) {
+      await withTenantContext(pool, {}, (client) => deleteSessionByTokenHash(client, hashToken(cookieToken)));
+    }
+    reply.clearCookie(SESSION_COOKIE, { path: "/" });
+    return { ok: true };
+  });
+
   // ---- site.create ----
   app.post("/v1/sites", async (request) => {
     const principal = await requirePrincipal(request);
@@ -741,7 +880,20 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     const siteId = newUlid();
 
     return withTenantContext(pool, { accountId: principal.accountId, siteId }, async (client) => {
-      const site = await createSite(client, { id: siteId, slug: body.slug, name: body.name, ownerId: principal.accountId });
+      // `sites.slug` is UNIQUE and global across every account (KAN-1279):
+      // unlike a page slug, which is scoped to one site, two accounts (or
+      // one account forking the same template twice) can easily collide on
+      // the template's own id as a starting slug. Translate it the same way
+      // KAN-1272 already does for page.create, rather than let it fall
+      // through to the generic 500 handler.
+      const site = await createSite(client, { id: siteId, slug: body.slug, name: body.name, ownerId: principal.accountId }).catch(
+        (error) => {
+          if (isUniqueViolation(error)) {
+            throw conflict(`the site slug "${body.slug}" is already taken`, { slug: body.slug });
+          }
+          throw error;
+        },
+      );
       await addSiteMember(client, { siteId: site.id, accountId: principal.accountId, role: "owner" });
       await createTheme(client, { id: newUlid(), siteId: site.id, tokens: checkout.theme });
 
@@ -772,6 +924,60 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     });
   });
 
+  // ---- site.clone (PRE-78): duplicate a site's theme and pages (not its
+  // posts, products, domains, form settings or bookings: those are content
+  // and configuration that belong to the original). Same fork discipline as
+  // template use: every page and block gets a fresh ULID. ----
+  app.post<{ Params: { siteId: string } }>("/v1/sites/:siteId/clone", async (request) => {
+    const principal = await requirePrincipal(request);
+    if (principal.kind !== "session") throw forbidden("sites are cloned from a signed-in session, not an API token");
+    const { siteId: sourceId } = await authorizeSite(pool, principal, request.params.siteId, { minRole: "editor" });
+    const body = parseBody(CreateSiteFromTemplateBodySchema, request.body);
+
+    const source = await withTenantContext(pool, { siteId: sourceId }, async (client) => {
+      const theme = await getTheme(client, sourceId);
+      if (!theme) throw notFound("theme not found");
+      const refs = await listPagesForSite(client, sourceId);
+      const pages: PageDocument[] = [];
+      for (const ref of refs) {
+        const doc = await getPageDocument(client, ref.id);
+        if (doc) pages.push(doc);
+      }
+      return { theme, pages };
+    });
+
+    const siteId = newUlid();
+    return withTenantContext(pool, { accountId: principal.accountId, siteId }, async (client) => {
+      const site = await createSite(client, { id: siteId, slug: body.slug, name: body.name, ownerId: principal.accountId }).catch(
+        (error) => {
+          if (isUniqueViolation(error)) throw conflict(`the site slug "${body.slug}" is already taken`, { slug: body.slug });
+          throw error;
+        },
+      );
+      await addSiteMember(client, { siteId: site.id, accountId: principal.accountId, role: "owner" });
+      await createTheme(client, { id: newUlid(), siteId: site.id, tokens: source.theme.tokens });
+
+      const pages: PageDocument[] = [];
+      for (const sourcePage of source.pages) {
+        const created = await createPage(client, { id: newUlid(), siteId: site.id, slug: sourcePage.slug, title: sourcePage.title });
+        const rekeyed = rekeyPageForFork(sourcePage, { siteId: site.id, pageId: created.id });
+        const written = await writePageDocument(client, {
+          pageId: created.id,
+          siteId: site.id,
+          title: rekeyed.title,
+          slug: rekeyed.slug,
+          blocks: rekeyed.blocks,
+          layoutMode: rekeyed.layoutMode ?? "flow",
+          seo: rekeyed.seo,
+          expectedVersion: 0,
+        });
+        if (!written.ok) throw new Error("unreachable: brand-new page cannot already be at a later version");
+        pages.push(written.document);
+      }
+      return { site, pages, clonedFrom: sourceId };
+    });
+  });
+
   // ---- site.list / site.get ----
   app.get("/v1/sites", async (request) => {
     const principal = await requirePrincipal(request);
@@ -786,7 +992,10 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     const { siteId } = await authorizeSite(pool, principal, request.params.siteId);
     const site = await withTenantContext(pool, { siteId }, (client) => getSite(client, siteId));
     if (!site) throw notFound("site not found");
-    return site;
+    // KAN-1253: every site already has a free, unauthenticated public
+    // address at <slug>.<platformHost> (R1) — surfaced here so editor UI
+    // (DomainsPanel) can show it without hardcoding platformHost itself.
+    return { ...site, publicUrl: publicSiteUrl(site.slug) };
   });
 
   // ---- theme.get / theme.update ----
@@ -810,9 +1019,25 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     const principal = await requirePrincipal(request);
     const { siteId } = await authorizeSite(pool, principal, request.params.siteId, { minRole: "editor" });
     const body = parseBody(CreatePageBodySchema, request.body);
-    return withTenantContext(pool, { siteId }, (client) =>
-      createPage(client, { id: newUlid(), siteId, slug: body.slug, title: body.title }),
-    );
+    // KAN-1272: `pages(site_id, slug)` is UNIQUE, so a second page claiming
+    // a slug the site already uses is a plain, expected user error — not
+    // an internal fault. The database is the only thing that can actually
+    // arbitrate it (a SELECT-then-INSERT pre-check races), so the
+    // constraint stays the arbiter and its violation is translated here
+    // into the 409 the CLI already maps to exit code 2 (R13). Unlike
+    // posts/products, a page slug is never silently deduped: it *is* the
+    // page's public URL, so renaming it behind the author's back would be
+    // the wrong answer.
+    return withTenantContext(pool, { siteId }, async (client) => {
+      try {
+        return await createPage(client, { id: newUlid(), siteId, slug: body.slug, title: body.title });
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          throw conflict(`a page with the slug "${body.slug}" already exists on this site`, { slug: body.slug });
+        }
+        throw error;
+      }
+    });
   });
 
   app.get<{ Params: { siteId: string } }>("/v1/sites/:siteId/pages", async (request) => {
@@ -844,6 +1069,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       schemaVersion: 1,
       version: body.expectedVersion,
       layoutMode: body.layoutMode,
+      ...(body.seo ? { seo: body.seo } : {}),
       blocks: body.blocks,
     };
 
@@ -863,15 +1089,30 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       const existing = await getPageDocument(client, pageId);
       if (!existing || existing.siteId !== siteId) throw notFound("page not found");
 
-      const result = await writePageDocument(client, {
-        pageId,
-        siteId,
-        title: validated.document.title,
-        slug: validated.document.slug,
-        blocks: validated.document.blocks,
-        layoutMode: validated.document.layoutMode,
-        expectedVersion: body.expectedVersion,
-      });
+      // KAN-1272: renaming a page onto a slug another page on this site
+      // already holds trips the same `pages(site_id, slug)` UNIQUE
+      // constraint page.create does, and deserves the same clean 409
+      // rather than an opaque 500.
+      let result;
+      try {
+        result = await writePageDocument(client, {
+          pageId,
+          siteId,
+          title: validated.document.title,
+          slug: validated.document.slug,
+          blocks: validated.document.blocks,
+          layoutMode: validated.document.layoutMode,
+          seo: validated.document.seo,
+          expectedVersion: body.expectedVersion,
+        });
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          throw conflict(`a page with the slug "${validated.document.slug}" already exists on this site`, {
+            slug: validated.document.slug,
+          });
+        }
+        throw error;
+      }
 
       if (!result.ok) {
         // R17: stale-version writes are rejected with the current state and
@@ -1263,6 +1504,22 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     return withTenantContext(pool, { siteId }, (client) => listSubmissions(client, siteId, request.params.formId, query));
   });
 
+  // ---- KAN-1264: owner-facing read of a form's webhook delivery history,
+  // any status — mirrors payment.list exactly (a genuinely new mutation
+  // surface for reads, but ADR-0003's three-surface parity requirement
+  // applies to mutations, not reads: findUncoveredMutations only walks
+  // API_MUTATIONS, and this route has no `mutation:` entry there). Returns
+  // the delivery rows as-is (secret included) the same way form.get
+  // already returns a form's configured webhookSecret to its own owner —
+  // no separate projection needed, same reasoning ListPaymentsResult's own
+  // route comment gives for not adding one. ----
+  app.get<{ Params: { siteId: string; formId: string } }>("/v1/sites/:siteId/forms/:formId/webhook-deliveries", async (request) => {
+    const principal = await requirePrincipal(request);
+    const { siteId } = await authorizeSite(pool, principal, request.params.siteId);
+    const query = parseQuery(ListWebhookDeliveriesQuerySchema, request.query);
+    return withTenantContext(pool, { siteId }, (client) => listWebhookDeliveries(client, siteId, request.params.formId, query));
+  });
+
   // ---- submission.export: CSV/JSON, one column per declared field plus
   // submitted-at and notify-status (SLICES.md: "CSV/JSON export") ----
   app.get<{ Params: { siteId: string; formId: string } }>(
@@ -1297,6 +1554,26 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     },
   );
 
+  // ---- contacts.export (PRE-77): consented newsletter sign-ups across the
+  // site's forms. A read, so no ADR-0003 mutation entry. ----
+  app.get<{ Params: { siteId: string } }>("/v1/sites/:siteId/contacts/export", async (request, reply) => {
+    const principal = await requirePrincipal(request);
+    const { siteId } = await authorizeSite(pool, principal, request.params.siteId, { minRole: "editor" });
+    const query = parseQuery(ExportSubmissionsQuerySchema, request.query);
+    const contacts = await withTenantContext(pool, { siteId }, (client) => listContactsForSite(client, siteId));
+    if (query.format === "json") {
+      return contacts.map((c) => ({ email: c.email, firstSeenAt: c.firstSeenAt, forms: c.forms }));
+    }
+    reply.type("text/csv; charset=utf-8");
+    reply.header("content-disposition", 'attachment; filename="contacts.csv"');
+    return reply.send(
+      toCsv(
+        ["email", "firstSeenAt", "forms"],
+        contacts.map((c) => ({ email: c.email, firstSeenAt: c.firstSeenAt.toISOString(), forms: c.forms.join("; ") })),
+      ),
+    );
+  });
+
   // ---- submission.delete: per-record deletion for PDPA/GDPR (SLICES.md) ----
   app.delete<{ Params: { siteId: string; formId: string; submissionId: string } }>(
     "/v1/sites/:siteId/forms/:formId/submissions/:submissionId",
@@ -1308,6 +1585,18 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       if (!existing || existing.formId !== request.params.formId) throw notFound("submission not found");
       await withTenantContext(pool, { siteId }, (client) => deleteSubmission(client, siteId, submissionId));
       return { removed: true };
+    },
+  );
+
+  // ---- submission.get: one record, for per-record PDPA/GDPR export ----
+  app.get<{ Params: { siteId: string; formId: string; submissionId: string } }>(
+    "/v1/sites/:siteId/forms/:formId/submissions/:submissionId",
+    async (request) => {
+      const principal = await requirePrincipal(request);
+      const { siteId } = await authorizeSite(pool, principal, request.params.siteId, { minRole: "editor" });
+      const existing = await withTenantContext(pool, { siteId }, (client) => getSubmission(client, siteId, request.params.submissionId));
+      if (!existing || existing.formId !== request.params.formId) throw notFound("submission not found");
+      return existing;
     },
   );
 
@@ -1600,6 +1889,14 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     return withTenantContext(pool, {}, (client) => getOrCreateSubscription(client, newUlid(), principal.accountId));
   });
 
+  // ---- usage.get: per-site counts for the current UTC month plus all-time.
+  // Read from the tenant tables under RLS — no new store. ----
+  app.get<{ Params: { siteId: string } }>("/v1/sites/:siteId/usage", async (request) => {
+    const principal = await requirePrincipal(request);
+    const { siteId } = await authorizeSite(pool, principal, request.params.siteId);
+    return withTenantContext(pool, { siteId }, (client) => getSiteUsage(client, siteId));
+  });
+
   app.post("/v1/account/plan", async (request) => {
     const principal = await requirePrincipal(request);
     if (principal.kind !== "session") throw forbidden("billing is managed from a signed-in session, not an API token");
@@ -1787,7 +2084,30 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     return withTenantContext(pool, { siteId }, (client) => getBooking(client, siteId, result.booking.id));
   });
 
+  // ---- booking.get: one record, for per-record PDPA/GDPR export ----
+  app.get<{ Params: { siteId: string; bookingId: string } }>("/v1/sites/:siteId/bookings/:bookingId", async (request) => {
+    const principal = await requirePrincipal(request);
+    const { siteId } = await authorizeSite(pool, principal, request.params.siteId, { minRole: "editor" });
+    const booking = await withTenantContext(pool, { siteId }, (client) => getBooking(client, siteId, request.params.bookingId));
+    if (!booking) throw notFound("booking not found");
+    return booking;
+  });
+
+  // ---- booking.delete: per-record PDPA/GDPR deletion. Only a canceled
+  // booking can be deleted — cancel first, which releases the slot and
+  // updates the calendar invite; this then erases the visitor's record. ----
+  app.delete<{ Params: { siteId: string; bookingId: string } }>("/v1/sites/:siteId/bookings/:bookingId", async (request) => {
+    const principal = await requirePrincipal(request);
+    const { siteId } = await authorizeSite(pool, principal, request.params.siteId, { minRole: "editor" });
+    const existing = await withTenantContext(pool, { siteId }, (client) => getBooking(client, siteId, request.params.bookingId));
+    if (!existing) throw notFound("booking not found");
+    if (existing.status === "confirmed") throw conflict("cancel the booking before deleting it", { status: existing.status });
+    await withTenantContext(pool, { siteId }, (client) => deleteBooking(client, siteId, request.params.bookingId));
+    return { removed: true };
+  });
+
   // ---- calendar.connect / calendar.disconnect / calendar.status (Slice 9
+
   // two-way sync) — owner-only (billing-adjacent credential management,
   // same minRole as token.create/domain administration). "connect" hands
   // back real tokens only for a RealGoogleCalendarProvider/
@@ -2480,7 +2800,16 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       return { ...record, isLive: true };
     });
 
-    return { publish, liveUrl: `/v1/sites/${siteId}/live/` };
+    // `liveUrl` is an authenticated preview route (relative to the API's own
+    // base URL) — see packages/commands/test/commands.integration.test.ts,
+    // which exercises exactly that. It is NOT shareable: an owner handing
+    // this link to anyone else hands out a 401 (KAN-1253). `publicUrl` is
+    // the real, unauthenticated public address — the same host-based
+    // routing already served by setNotFoundHandler below ("Host-based
+    // public routing") and already used as this bundle's own baseUrl just
+    // above. Surface `publicUrl` to visitors; keep `liveUrl` only for the
+    // owner-as-authenticated-user preview use case it was built for.
+    return { publish, liveUrl: `/v1/sites/${siteId}/live/`, publicUrl: publicSiteUrl(manifest.slug) };
   });
 
   // ---- publish.rollback ----
@@ -2505,7 +2834,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   // ADR-0007) in slice 1 — content-addressed, so this route works
   // identically for the live pointer and for any preview build. ----
   app.get<{ Params: { hash: string; "*": string } }>("/v1/bundles/:hash/*", async (request, reply) => {
-    return serveBundleFile(bundleStoreDir, request.params.hash, request.params["*"] ?? "", reply);
+    return serveBundleFile(bundleStoreDir, request.params.hash, request.params["*"] ?? "", reply, request.url);
   });
 
   app.get<{ Params: { siteId: string; "*": string } }>("/v1/sites/:siteId/live/*", async (request, reply) => {
@@ -2557,19 +2886,17 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   // per-site/per-IP rate limiting and optional Turnstile instead. Every
   // storage decision lives in @prefab/runtime's submitForm; this route is
   // just the HTTP-and-CORS shell around it, which is exactly what Slice
-  // 7's self-host runtime reimplements in its own shell. Explicit CORS
-  // (not the cookie-credentialed EDITOR_ORIGIN policy above) because a
-  // published site's own origin — <slug>.<platformHost> or a customer's
-  // custom domain — is never known in advance. ----
-  app.options("/v1/runtime/forms/:formId/submissions", async (_request, reply) => {
-    reply
-      .header("access-control-allow-origin", "*")
-      .header("access-control-allow-methods", "POST, OPTIONS")
-      .header("access-control-allow-headers", "content-type")
-      .status(204)
-      .send();
-  });
-
+  // 7's self-host runtime reimplements in its own shell.
+  //
+  // CORS for every route under /v1/runtime/ — preflight included — comes
+  // from the wildcard-origin, no-credentials half of the `cors` delegator
+  // at the top of buildApp, because a published site's own origin
+  // (<slug>.<platformHost> or a customer's custom domain) is never known in
+  // advance. Each handler below still sets access-control-allow-origin
+  // itself so the shell reads the same as apps/self-host's, which has no
+  // such plugin. Do not add a hand-written OPTIONS route here: @fastify/cors
+  // answers preflights from a global onRequest hook that runs first, so one
+  // would be unreachable — that mismatch is exactly what KAN-1255 was. ----
   app.post<{ Params: { formId: string } }>("/v1/runtime/forms/:formId/submissions", async (request, reply) => {
     reply.header("access-control-allow-origin", "*");
     const body = parseBody(SubmitFormBodySchema, request.body);
@@ -2617,18 +2944,6 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   // around them, exactly what apps/self-host reimplements in its own shell
   // for R10 (local availability/bookings only — see self-host's own
   // runtime-adapters.ts for why calendar sync itself isn't offered there). ----
-  app.options("/v1/runtime/booking-widgets/:widgetId/slots", async (_request, reply) => {
-    reply.header("access-control-allow-origin", "*").header("access-control-allow-methods", "GET, OPTIONS").status(204).send();
-  });
-  app.options("/v1/runtime/booking-widgets/:widgetId/bookings", async (_request, reply) => {
-    reply
-      .header("access-control-allow-origin", "*")
-      .header("access-control-allow-methods", "POST, OPTIONS")
-      .header("access-control-allow-headers", "content-type")
-      .status(204)
-      .send();
-  });
-
   app.get<{ Params: { widgetId: string } }>("/v1/runtime/booking-widgets/:widgetId/slots", async (request, reply) => {
     reply.header("access-control-allow-origin", "*");
     const query = parseQuery(ListSlotsQuerySchema, request.query);
@@ -2691,23 +3006,6 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   // every lookup below resolves tenant context explicitly rather than
   // relying on any public read policy on `bookings` (0008_slice9.sql: R20,
   // bookings carry visitor PII and have none). ----
-  app.options("/v1/runtime/bookings/:siteId/:bookingId/cancel", async (_request, reply) => {
-    reply
-      .header("access-control-allow-origin", "*")
-      .header("access-control-allow-methods", "POST, OPTIONS")
-      .header("access-control-allow-headers", "content-type")
-      .status(204)
-      .send();
-  });
-  app.options("/v1/runtime/bookings/:siteId/:bookingId/reschedule", async (_request, reply) => {
-    reply
-      .header("access-control-allow-origin", "*")
-      .header("access-control-allow-methods", "POST, OPTIONS")
-      .header("access-control-allow-headers", "content-type")
-      .status(204)
-      .send();
-  });
-
   app.get<{ Params: { siteId: string; bookingId: string }; Querystring: { token?: string } }>(
     "/v1/runtime/bookings/:siteId/:bookingId",
     async (request, reply) => {
@@ -2716,7 +3014,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       if (!token) throw validationError("a manage token is required");
       const booking = await bookingStore.getByManageToken(request.params.siteId, request.params.bookingId, token);
       if (!booking) throw notFound("booking not found");
-      return { id: booking.id, startsAt: booking.startsAt, endsAt: booking.endsAt, visitorName: booking.visitorName, visitorTimezone: booking.visitorTimezone };
+      return { id: booking.id, startsAt: booking.startsAt, endsAt: booking.endsAt, visitorName: booking.visitorName, visitorTimezone: booking.visitorTimezone, status: booking.status };
     },
   );
 
@@ -2790,15 +3088,6 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   // @prefab/runtime's signUpForEvent; this route is just the HTTP-and-CORS
   // shell around it, exactly what apps/self-host reimplements in its own
   // shell for R10. ----
-  app.options("/v1/runtime/event-signups/:widgetId/signups", async (_request, reply) => {
-    reply
-      .header("access-control-allow-origin", "*")
-      .header("access-control-allow-methods", "POST, OPTIONS")
-      .header("access-control-allow-headers", "content-type")
-      .status(204)
-      .send();
-  });
-
   app.post<{ Params: { widgetId: string } }>("/v1/runtime/event-signups/:widgetId/signups", async (request, reply) => {
     reply.header("access-control-allow-origin", "*");
     const body = parseBody(SignUpForEventBodySchema, request.body);
@@ -2845,10 +3134,6 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   // Referer header (the page the checkout button was clicked from) rather
   // than accepted as body input, for the same "never trust visitor input
   // for anything this route acts on" reasoning as the missing amount. ----
-  app.options("/v1/runtime/payment-blocks/:blockId/checkout", async (_request, reply) => {
-    reply.header("access-control-allow-origin", "*").header("access-control-allow-methods", "POST, OPTIONS").status(204).send();
-  });
-
   app.post<{ Params: { blockId: string } }>("/v1/runtime/payment-blocks/:blockId/checkout", async (request, reply) => {
     reply.header("access-control-allow-origin", "*");
     const { blockId } = request.params;
@@ -2893,10 +3178,6 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   // reflect what happens to the subscription after Stripe Checkout
   // completes — see ADR-0016 for what part 2's webhook consumer still
   // owes the record this creates. ----
-  app.options("/v1/runtime/subscription-blocks/:blockId/checkout", async (_request, reply) => {
-    reply.header("access-control-allow-origin", "*").header("access-control-allow-methods", "POST, OPTIONS").status(204).send();
-  });
-
   app.post<{ Params: { blockId: string } }>("/v1/runtime/subscription-blocks/:blockId/checkout", async (request, reply) => {
     reply.header("access-control-allow-origin", "*");
     const { blockId } = request.params;
@@ -2943,15 +3224,6 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   // Deliberately NOT registered in mutations.ts's API_MUTATIONS (see that
   // file's own comments on booking.create/payment-blocks checkout for why:
   // no signed-in principal — a visitor, not an owner). ----
-  app.options("/v1/runtime/sites/:siteId/cart-checkout", async (_request, reply) => {
-    reply
-      .header("access-control-allow-origin", "*")
-      .header("access-control-allow-methods", "POST, OPTIONS")
-      .header("access-control-allow-headers", "content-type")
-      .status(204)
-      .send();
-  });
-
   app.post<{ Params: { siteId: string } }>("/v1/runtime/sites/:siteId/cart-checkout", async (request, reply) => {
     reply.header("access-control-allow-origin", "*");
     const { siteId } = request.params;
@@ -3012,15 +3284,6 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   // this visitor-PII-bearing table forever. Returns only what a visitor
   // needs to see their own post-purchase message — never buyer_email,
   // amount, or anything else this row carries. ----
-  app.options("/v1/runtime/sites/:siteId/cart-checkout/:cartCheckoutRecordId/receipt", async (_request, reply) => {
-    reply
-      .header("access-control-allow-origin", "*")
-      .header("access-control-allow-methods", "GET, OPTIONS")
-      .header("access-control-allow-headers", "content-type")
-      .status(204)
-      .send();
-  });
-
   app.get<{ Params: { siteId: string; cartCheckoutRecordId: string } }>(
     "/v1/runtime/sites/:siteId/cart-checkout/:cartCheckoutRecordId/receipt",
     async (request, reply) => {
@@ -3055,15 +3318,6 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   // server-side stock revalidation; this endpoint only improves what the
   // visitor sees before they try to buy, so a published page can show
   // "sold out" without waiting for a republish. ----
-  app.options("/v1/runtime/sites/:siteId/products/:productId/stock", async (_request, reply) => {
-    reply
-      .header("access-control-allow-origin", "*")
-      .header("access-control-allow-methods", "GET, OPTIONS")
-      .header("access-control-allow-headers", "content-type")
-      .status(204)
-      .send();
-  });
-
   app.get<{ Params: { siteId: string; productId: string } }>("/v1/runtime/sites/:siteId/products/:productId/stock", async (request, reply) => {
     reply.header("access-control-allow-origin", "*");
     const { siteId, productId } = request.params;
@@ -3128,7 +3382,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     }
 
     const wildcardPath = request.url.split("?")[0]?.replace(/^\//, "") ?? "";
-    return serveBundleFile(bundleStoreDir, live.contentHash, wildcardPath, reply);
+    return serveBundleFile(bundleStoreDir, live.contentHash, wildcardPath, reply, request.url);
   });
 
   return app;

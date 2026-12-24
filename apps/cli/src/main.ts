@@ -1,5 +1,6 @@
 #!/usr/bin/env -S node --import tsx
 import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { Command as Program } from "commander";
 import {
   accountSignup,
@@ -8,8 +9,11 @@ import {
   assetUpload,
   availabilityGet,
   availabilitySet,
+  bookingGet,
+  bookingDelete,
   bookingCancel,
   bookingList,
+  usageGet,
   build,
   calendarConnect,
   calendarDisconnect,
@@ -61,20 +65,24 @@ import {
   push,
   siteCreate,
   siteCreateFromTemplate,
+  siteClone,
   siteGet,
   siteList,
   siteOutline,
   stripeConnect,
   stripeDisconnect,
   stripeStatus,
+  submissionGet,
   submissionDelete,
   submissionExport,
+  contactsExport,
   submissionList,
   subscriptionGet,
   templateList,
   themeGet,
   themeSet,
   tokenCreate,
+  webhookDeliveryList,
   type CommandContext,
 } from "@prefab/commands";
 import { runCommand, type GlobalOptions } from "./output.js";
@@ -99,8 +107,19 @@ async function resolveContext(): Promise<CommandContext> {
   return createContext({ apiUrl, cookie: config.cookie });
 }
 
+// KAN-1269: resolved to an absolute path up front, the same way
+// apps/api/src/server.ts resolves its own identically-named env var — not
+// just cosmetic. `export-bundle`/`build`/`preview` run the actual Astro
+// build in a subprocess (build-worker.ts) that `process.chdir()`s into a
+// scratch workspace mid-build before writing into this directory; a
+// *relative* bundleStoreDir would silently resolve against that scratch
+// cwd instead of wherever this CLI was invoked from, and by the time
+// control returns here that scratch dir is already deleted — surfacing as
+// an ENOENT against a path that looks nonsensical rather than as "you're
+// pointed at the wrong directory." Resolving here, once, keeps one
+// absolute path meaning the same directory everywhere it's used.
 function bundleStoreDir(): string {
-  return process.env.BUNDLE_STORE_DIR ?? ".data/bundles";
+  return path.resolve(process.env.BUNDLE_STORE_DIR ?? ".data/bundles");
 }
 
 program
@@ -168,6 +187,12 @@ domain
 
 const site = program.command("site").description("Manage sites");
 site
+  .command("clone <siteId> <slug> <name>")
+  .description("Duplicate a site's theme and pages into a new site with fresh ids")
+  .action((siteId, slug, name) =>
+    runCommand(globalOptions(), async () => siteClone.run(await resolveContext(), { siteId, slug, name })),
+  );
+site
   .command("create <slug> <name>")
   .description("Create a new site, seeded with a default home page and Hero block")
   .action((slug, name) => runCommand(globalOptions(), async () => siteCreate.run(await resolveContext(), { slug, name })));
@@ -208,7 +233,8 @@ page
   .description(
     "Replace a page's title, slug and blocks directly — blocksJson is a JSON-encoded BlockNode[] (R17/R18). `push` is the file-based equivalent.",
   )
-  .action((siteId, pageId, title, slug, blocksJson, expectedVersion) =>
+  .option("--seo <json>", 'JSON PageSeo ({"description","shareImage","title","noindex"}); "{}" clears, omitted keeps (PRE-82)')
+  .action((siteId, pageId, title, slug, blocksJson, expectedVersion, options: { seo?: string }) =>
     runCommand(globalOptions(), async () =>
       pageWrite.run(await resolveContext(), {
         siteId,
@@ -216,6 +242,7 @@ page
         title,
         slug,
         blocks: JSON.parse(blocksJson),
+        ...(options.seo !== undefined ? { seo: JSON.parse(options.seo) } : {}),
         expectedVersion: Number(expectedVersion),
       }),
     ),
@@ -462,6 +489,21 @@ form
   .command("get <siteId> <formId>")
   .description("Show a form's published field manifest and current settings")
   .action((siteId, formId) => runCommand(globalOptions(), async () => formGet.run(await resolveContext(), { siteId, formId })));
+form
+  .command("webhook-deliveries <siteId> <formId>")
+  .description("List a form's webhook delivery attempts (pending/success/failed), paginated")
+  .option("--limit <limit>", "page size")
+  .option("--offset <offset>")
+  .action((siteId, formId, options: { limit?: string; offset?: string }) =>
+    runCommand(globalOptions(), async () =>
+      webhookDeliveryList.run(await resolveContext(), {
+        siteId,
+        formId,
+        limit: options.limit ? Number(options.limit) : undefined,
+        offset: options.offset ? Number(options.offset) : undefined,
+      }),
+    ),
+  );
 
 const submission = program.command("submission").description("Manage a form's submissions (Slice 6)");
 submission
@@ -485,6 +527,19 @@ submission
   .option("--format <format>", "csv or json", "csv")
   .action((siteId, formId, options: { format?: "csv" | "json" }) =>
     runCommand(globalOptions(), async () => submissionExport.run(await resolveContext(), { siteId, formId, format: options.format })),
+  );
+program
+  .command("contacts-export <siteId>")
+  .description("Export newsletter contacts (consented sign-ups across forms) — CSV by default")
+  .option("--format <format>", "csv or json", "csv")
+  .action((siteId, options: { format?: "csv" | "json" }) =>
+    runCommand(globalOptions(), async () => contactsExport.run(await resolveContext(), { siteId, format: options.format })),
+  );
+submission
+  .command("get <siteId> <formId> <submissionId>")
+  .description("Export one submission as JSON — PDPA/GDPR per-record export")
+  .action((siteId, formId, submissionId) =>
+    runCommand(globalOptions(), async () => submissionGet.run(await resolveContext(), { siteId, formId, submissionId })),
   );
 submission
   .command("delete <siteId> <formId> <submissionId>")
@@ -574,7 +629,7 @@ plan
   .action(() => runCommand(globalOptions(), async () => planUpgrade.run(await resolveContext(), {})));
 plan
   .command("cancel")
-  .description("Cancel the pro plan — data and export keep working for a 30-day retention window (R7)")
+  .description("Cancel the pro plan — data and export access are guaranteed for a 30-day retention window (R7); prints the exact export deadline")
   .action(() => runCommand(globalOptions(), async () => planCancel.run(await resolveContext(), {})));
 
 const availability = program.command("availability").description("Manage a site's booking availability (Slice 9, ADR-0009)");
@@ -589,6 +644,11 @@ availability
   .description("Show a site's current availability rule")
   .action((siteId) => runCommand(globalOptions(), async () => availabilityGet.run(await resolveContext(), { siteId })));
 
+program
+  .command("usage <siteId>")
+  .description("A site's usage this month and in total: submissions, bookings, event sign-ups")
+  .action((siteId) => runCommand(globalOptions(), async () => usageGet.run(await resolveContext(), { siteId })));
+
 const booking = program.command("booking").description("Manage a site's bookings (Slice 9)");
 booking
   .command("list <siteId>")
@@ -599,6 +659,14 @@ booking
   .action((siteId, options: { limit?: number; offset?: number; status?: "confirmed" | "canceled" }) =>
     runCommand(globalOptions(), async () => bookingList.run(await resolveContext(), { siteId, ...options })),
   );
+booking
+  .command("get <siteId> <bookingId>")
+  .description("Export one booking as JSON — PDPA/GDPR per-record export")
+  .action((siteId, bookingId) => runCommand(globalOptions(), async () => bookingGet.run(await resolveContext(), { siteId, bookingId })));
+booking
+  .command("delete <siteId> <bookingId>")
+  .description("Delete one canceled booking — PDPA/GDPR per-record deletion (cancel it first)")
+  .action((siteId, bookingId) => runCommand(globalOptions(), async () => bookingDelete.run(await resolveContext(), { siteId, bookingId })));
 booking
   .command("cancel <siteId> <bookingId>")
   .description("Cancel a booking as the site owner — releases the slot and best-effort updates the visitor's calendar invite")

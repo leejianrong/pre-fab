@@ -48,6 +48,17 @@
       "scrollReveal": true
     },
     {
+      "id": "01MAH6W50P67N2GWJSJJESP579",
+      "type": "spacer",
+      "parent": null,
+      "order": 2500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "section"
+      },
+      "responsive": {}
+    },
+    {
       "id": "01M136AM1S5YQ63MYWHH13NJKG",
       "type": "heading",
       "parent": null,
@@ -71,6 +82,17 @@
         "html": "I write and speak about how distributed teams actually work — not the theory, the practice. My newsletter reaches 40,000 readers a week, and I've spoken at conferences on four continents.\n\nPreviously: head of remote at two Series B startups, one very long stint as an actual remote employee.",
         "size": "body",
         "align": "left"
+      },
+      "responsive": {}
+    },
+    {
+      "id": "01MAH6W50PB9D40XRHKJY3EMJC",
+      "type": "spacer",
+      "parent": null,
+      "order": 4500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "section"
       },
       "responsive": {}
     },
@@ -117,6 +139,17 @@
       "responsive": {}
     },
     {
+      "id": "01MAH6W50PDPMHWQT4RXXE1Y44",
+      "type": "spacer",
+      "parent": null,
+      "order": 6500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "lg"
+      },
+      "responsive": {}
+    },
+    {
       "id": "01M136AM1SQRZTP7DD1756DQQ1",
       "type": "testimonial",
       "parent": null,
@@ -126,6 +159,17 @@
         "quote": "Jordan is one of the few people writing about remote work who has actually managed a remote team.",
         "author": "Renee Ostrowski",
         "role": "VP Engineering, Fieldnote"
+      },
+      "responsive": {}
+    },
+    {
+      "id": "01MAH6W50P1J9M89RNR95RWZG5",
+      "type": "spacer",
+      "parent": null,
+      "order": 7500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "lg"
       },
       "responsive": {}
     },

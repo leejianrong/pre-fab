@@ -4,6 +4,7 @@ import type {
   FieldDiff,
   FulfillmentType,
   LayoutMode,
+  PageSeo,
   PageDocument,
   PostDocument,
   PostStatus,
@@ -21,6 +22,13 @@ export interface SiteSummary {
   schemaVersion: number;
   createdAt: string;
   updatedAt: string;
+  /**
+   * KAN-1253: the site's free, unauthenticated public address
+   * (`https://<slug>.<platformHost>`) — populated by `GET /v1/sites/:id`.
+   * Optional because other endpoints returning a `SiteSummary`-shaped
+   * object (site.create, site.list) don't compute it.
+   */
+  publicUrl?: string;
 }
 
 export interface PageSummary {
@@ -87,6 +95,12 @@ export interface VerifyEmailResult {
   accountId: string;
 }
 
+/** GET /v1/account/me (audit H6) — enough for a header account menu to show who's signed in. */
+export interface AccountSummary {
+  id: string;
+  email: string;
+}
+
 export interface IssuedApiToken {
   id: string;
   name: string;
@@ -117,7 +131,16 @@ export interface PublishRecord {
 
 export interface PublishResult {
   publish: PublishRecord;
+  /**
+   * KAN-1253: an *authenticated* preview route, relative to the API's own
+   * base URL — requires the owner's own login, so it 401s for anyone else.
+   * Kept for the "preview as the owner" use case
+   * (packages/commands/test/commands.integration.test.ts exercises this
+   * route directly). Not shareable — use `publicUrl` for that.
+   */
   liveUrl: string;
+  /** The real, unauthenticated public address (`https://<slug>.<platformHost>`) — safe to share. */
+  publicUrl: string;
 }
 
 export interface PreviewResult {
@@ -131,6 +154,8 @@ export interface WritePageInput {
   blocks: BlockNode[];
   /** ADR-0014 / KAN-1129. Omitted (or "flow") behaves exactly as before this field existed. */
   layoutMode?: LayoutMode;
+  /** PRE-82. Omitted keeps the stored value; `{}` clears it. */
+  seo?: PageSeo;
   expectedVersion: number;
 }
 
@@ -411,6 +436,31 @@ export interface ListSubmissionsResult {
   total: number;
 }
 
+/** KAN-1264: one attempt (or attempt series) to deliver a submission to a form's configured webhook URL. */
+export interface WebhookDelivery {
+  id: string;
+  siteId: string;
+  submissionId: string;
+  url: string;
+  secret: string | null;
+  attempt: number;
+  status: "pending" | "success" | "failed";
+  lastError: string | null;
+  nextAttemptAt: string;
+  createdAt: string;
+  deliveredAt: string | null;
+}
+
+export interface ListWebhookDeliveriesQuery {
+  limit?: number;
+  offset?: number;
+}
+
+export interface ListWebhookDeliveriesResult {
+  deliveries: WebhookDelivery[];
+  total: number;
+}
+
 // ---- KAN-1138: event sign-ups ----
 
 export interface EventSignupWidget {
@@ -455,6 +505,13 @@ export interface SiteMember {
 
 export type Plan = "free" | "pro";
 export type SubscriptionStatus = "active" | "past_due" | "canceled";
+
+export interface SiteUsage {
+  periodStart: string;
+  submissions: { thisMonth: number; total: number };
+  bookings: { thisMonth: number; total: number };
+  eventSignups: { thisMonth: number; total: number };
+}
 
 export interface Subscription {
   id: string;
@@ -588,6 +645,51 @@ export interface ListPaymentsQuery {
 
 export interface ListPaymentsResult {
   records: PaymentRecord[];
+  total: number;
+}
+
+// ---- KAN-1154 part 2: recurring subscription blocks (ADR-0016) ----
+
+/** Stripe's OWN Subscription.status vocabulary, stored verbatim (ADR-0016's question 2) — mirrors packages/db/src/repositories/subscription-records.ts's SubscriptionRecordStatus exactly. */
+export type SubscriptionRecordStatus =
+  | "incomplete"
+  | "incomplete_expired"
+  | "trialing"
+  | "active"
+  | "past_due"
+  | "canceled"
+  | "unpaid"
+  | "paused";
+
+/** A subscription block's own lifecycle record — mirrors PaymentRecord's shape (dates as ISO strings over HTTP, same as everywhere else in this client). */
+export interface SubscriptionRecord {
+  id: string;
+  siteId: string;
+  blockId: string;
+  stripeCheckoutSessionId: string;
+  stripeSubscriptionId: string | null;
+  stripeCustomerId: string | null;
+  /** Cents, per interval — see the subscription block's own `price` prop. */
+  price: number;
+  currency: string;
+  interval: "month" | "year";
+  trialPeriodDays: number;
+  status: SubscriptionRecordStatus;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+  canceledAt: string | null;
+  buyerEmail: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ListSubscriptionsQuery {
+  limit?: number;
+  offset?: number;
+}
+
+export interface ListSubscriptionsResult {
+  records: SubscriptionRecord[];
   total: number;
 }
 

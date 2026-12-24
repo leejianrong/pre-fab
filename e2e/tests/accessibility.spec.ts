@@ -72,12 +72,104 @@ test.describe("editor UI accessibility (R6, KAN-1219)", () => {
     await runAxeOn("site editor canvas", page);
   });
 
+  // Audit C3 (2026-09-14): the top app bar's 10+ ungrouped nav buttons plus
+  // the layout select, Save and Publish don't wrap or shrink, so their
+  // unwrapped min-content width forces the whole document wider than a
+  // standard 1440px laptop viewport — a horizontal scrollbar on the one
+  // screen the whole product revolves around. `.pf-top-app-bar-actions`
+  // now wraps (ui/tokens.css) instead of overflowing; this pins that down
+  // at the exact width the audit measured it on.
+  test("site editor canvas has no horizontal overflow at 1440px", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { site } = await authenticatedContext("overflow-canvas");
+    await loginInBrowser(page);
+    await openSiteByName(page, site.site.name);
+
+    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    }));
+    expect(scrollWidth, `document.documentElement.scrollWidth (${scrollWidth}) exceeds clientWidth (${clientWidth})`).toBeLessThanOrEqual(clientWidth);
+  });
+
   test("theme editor side sheet", async ({ page }) => {
     const { site } = await authenticatedContext("axe-theme");
     await loginInBrowser(page);
     await openSiteByName(page, site.site.name);
     await page.getByRole("button", { name: /^theme$/i }).click();
-    await page.getByRole("dialog", { name: /theme editor/i }).waitFor({ timeout: 10_000 });
+    await page.getByRole("complementary", { name: /theme editor/i }).waitFor({ timeout: 10_000 });
     await runAxeOn("theme editor side sheet", page);
+  });
+
+  // KAN-1263: the page picker/navigator added to close out "no way to
+  // create or navigate between pages in the editor" — same SideSheet
+  // pattern as the theme editor above, checked the same way.
+  test("pages side sheet", async ({ page }) => {
+    const { site } = await authenticatedContext("axe-pages");
+    await loginInBrowser(page);
+    await openSiteByName(page, site.site.name);
+    await page.getByRole("button", { name: /^pages$/i }).click();
+    await page.getByRole("complementary", { name: /site pages/i }).waitFor({ timeout: 10_000 });
+    await runAxeOn("pages side sheet", page);
+  });
+
+  // KAN-1264: the Submissions panel's new webhook secret field + delivery
+  // status list — same SideSheet pattern as the pages side sheet above,
+  // checked the same way. The seed site here has no Form block, so this
+  // exercises the "no Form block yet" empty state (the panel's title stays
+  // "Forms" until a form is picked, same as the pages side sheet checking
+  // its own default state).
+  test("forms/submissions side sheet", async ({ page }) => {
+    const { site } = await authenticatedContext("axe-forms");
+    await loginInBrowser(page);
+    await openSiteByName(page, site.site.name);
+    await page.getByRole("button", { name: /^submissions$/i }).click();
+    await page.getByRole("complementary", { name: /form submissions/i }).waitFor({ timeout: 10_000 });
+    await runAxeOn("forms/submissions side sheet", page);
+  });
+
+  // KAN-1265: the new BYO-Stripe connect/disconnect + payment/subscription
+  // records panel — same SideSheet pattern as the pages side sheet above,
+  // checked the same way. Not-connected state (the "Connect Stripe" form)
+  // is the one exercised here, the same way the pages side sheet checks
+  // its own default state.
+  test("payments side sheet", async ({ page }) => {
+    const { site } = await authenticatedContext("axe-payments");
+    await loginInBrowser(page);
+    await openSiteByName(page, site.site.name);
+    await page.getByRole("button", { name: /^payments$/i }).click();
+    await page.getByRole("complementary", { name: /^payments$/i }).waitFor({ timeout: 10_000 });
+    await runAxeOn("payments side sheet", page);
+  });
+
+  // KAN-1257: the new Bookings panel (availability.set/get, booking.list/
+  // cancel — Slice 9, ADR-0009) — same SideSheet pattern as the pages side
+  // sheet above, checked the same way. The seed site here has no
+  // availability rule configured yet, so this exercises the "no
+  // availability set" default-form state (all weekly-window rows blank)
+  // alongside the (empty) bookings list, same as the pages side sheet
+  // checking its own default state.
+  test("bookings side sheet", async ({ page }) => {
+    const { site } = await authenticatedContext("axe-bookings");
+    await loginInBrowser(page);
+    await openSiteByName(page, site.site.name);
+    await page.getByRole("button", { name: /^bookings$/i }).click();
+    await page.getByRole("complementary", { name: /^bookings$/i }).waitFor({ timeout: 10_000 });
+    await runAxeOn("bookings side sheet", page);
+  });
+
+  // KAN-1267: the new Billing panel (getSubscription/upgradePlan/cancelPlan,
+  // ADR-0012) — same SideSheet pattern as the other panels above, checked
+  // the same way. The seed account this suite's `authenticatedContext`
+  // logs in as is already upgraded to pro (billing.spec.ts's own comment),
+  // so the state exercised here is the "Pro plan" / "Cancel plan" one, not
+  // the free-plan upgrade form.
+  test("billing side sheet", async ({ page }) => {
+    const { site } = await authenticatedContext("axe-billing");
+    await loginInBrowser(page);
+    await openSiteByName(page, site.site.name);
+    await page.getByRole("button", { name: /^billing$/i }).click();
+    await page.getByRole("complementary", { name: /^billing$/i }).waitFor({ timeout: 10_000 });
+    await runAxeOn("billing side sheet", page);
   });
 });

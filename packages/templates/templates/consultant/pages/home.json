@@ -44,6 +44,17 @@
       "scrollReveal": true
     },
     {
+      "id": "01MAH6W50M3RNQRNXEXNZ03QCR",
+      "type": "spacer",
+      "parent": null,
+      "order": 2500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "section"
+      },
+      "responsive": {}
+    },
+    {
       "id": "01M136AM0TJEVB2RV9SX6P8T2S",
       "type": "heading",
       "parent": null,
@@ -86,6 +97,17 @@
       "responsive": {}
     },
     {
+      "id": "01MAH6W50MAM4V4Q55NCNSC3YC",
+      "type": "spacer",
+      "parent": null,
+      "order": 4500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "lg"
+      },
+      "responsive": {}
+    },
+    {
       "id": "01M136AM0TSRKDG09PPNPYXV2T",
       "type": "testimonial",
       "parent": null,
@@ -95,6 +117,17 @@
         "quote": "Ada rebuilt our onboarding process in three weeks. We went from a 40% drop-off to under 10%.",
         "author": "Priya Shah",
         "role": "Founder, Fieldnote"
+      },
+      "responsive": {}
+    },
+    {
+      "id": "01MAH6W50MYTNHTK90B1MAVH0R",
+      "type": "spacer",
+      "parent": null,
+      "order": 5500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "lg"
       },
       "responsive": {}
     },

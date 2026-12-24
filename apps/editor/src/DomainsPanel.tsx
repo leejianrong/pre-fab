@@ -3,6 +3,16 @@ import { ApiClientError, type CustomDomainStatus, type DomainWithInstruction } f
 import { api } from "./api.js";
 import { Card, FilledButton, OutlinedButton, SideSheet, StatusBadge, TextButton, TextField } from "./ui/index.js";
 
+/**
+ * KAN-1267: `addDomain` failing with the API's `plan_required` code
+ * (apps/api/src/app.ts's `throw planRequired(...)`, ~line 1553) used to
+ * render as the same plain `pf-error-text` every other error gets, with no
+ * way forward except the CLI's own `prefab plan upgrade`. Tracked
+ * separately from the generic `error` string below so only this one error
+ * shape gets the actionable "Upgrade to Pro" button in its place.
+ */
+type AddDomainError = { kind: "plan_required"; message: string } | { kind: "other"; message: string };
+
 const STATUS_LABEL: Record<CustomDomainStatus, string> = {
   pending_dns: "Pending DNS",
   active: "Active",
@@ -23,11 +33,31 @@ const STATUS_TONE: Record<CustomDomainStatus, "positive" | "neutral" | "negative
  * owner watching the screen sees it flip to Active without a manual
  * refresh, without this repo needing a background job queue.
  */
-export function DomainsPanel({ siteId, onClose }: { siteId: string; onClose: () => void }) {
+export function DomainsPanel({
+  siteId,
+  publicUrl,
+  onClose,
+  onOpenBilling,
+}: {
+  siteId: string;
+  /**
+   * KAN-1253: the site's free default address (`https://<slug>.<platformHost>`),
+   * already unauthenticated and live the moment the site is first
+   * published — passed down from SiteEditor's `site.publicUrl` (GET
+   * /v1/sites/:siteId) rather than refetched here. Undefined only while
+   * the parent's site fetch hasn't resolved yet, which in practice never
+   * happens: SiteEditor doesn't render this panel until `site` is loaded.
+   */
+  publicUrl?: string;
+  onClose: () => void;
+  /** KAN-1267: closes this panel and opens SiteEditor's BillingPanel — wired to the actionable button the `plan_required` gate error renders below. */
+  onOpenBilling: () => void;
+}) {
   const [domains, setDomains] = useState<DomainWithInstruction[] | null>(null);
   const [hostname, setHostname] = useState("");
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [addError, setAddError] = useState<AddDomainError | null>(null);
   const [busyDomainId, setBusyDomainId] = useState<string | null>(null);
 
   async function refresh() {
@@ -53,13 +83,17 @@ export function DomainsPanel({ siteId, onClose }: { siteId: string; onClose: () 
   async function submitAdd(event: React.FormEvent) {
     event.preventDefault();
     setAdding(true);
-    setError(null);
+    setAddError(null);
     try {
       await api.addDomain(siteId, hostname);
       setHostname("");
       await refresh();
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : err instanceof Error ? err.message : String(err));
+      if (err instanceof ApiClientError && err.code === "plan_required") {
+        setAddError({ kind: "plan_required", message: err.message });
+      } else {
+        setAddError({ kind: "other", message: err instanceof ApiClientError ? err.message : err instanceof Error ? err.message : String(err) });
+      }
     } finally {
       setAdding(false);
     }
@@ -91,6 +125,29 @@ export function DomainsPanel({ siteId, onClose }: { siteId: string; onClose: () 
 
   return (
     <SideSheet title="Domains" ariaLabel="Custom domains" closeLabel="Close domains panel" onClose={onClose} width={440}>
+      {error ? <p className="pf-error-text">{error}</p> : null}
+      {/* KAN-1253: the free <slug>.<platformHost> address every site already
+          gets at first publish — unauthenticated, host-header-routed (see
+          apps/api/src/app.ts's "Host-based public routing"). In a bare
+          `make dev` stack this host won't resolve for a real browser (no
+          wildcard DNS/hosts entry, see README's Local setup) — a local
+          visitor needs to spoof the Host header the way e2e/tests/helpers.ts's
+          gotoLiveSite does, or add a hosts entry by hand. That's a dev-only
+          gap in this link's *resolvability*, not in its correctness. */}
+      {publicUrl ? (
+        <Card variant="filled" style={{ display: "grid", gap: "0.35rem" }}>
+          <strong>Your site's free address</strong>
+          <p className="pf-supporting-text" style={{ margin: 0, wordBreak: "break-all" }}>
+            <a href={publicUrl} target="_blank" rel="noreferrer">
+              {publicUrl}
+            </a>
+          </p>
+          <p className="pf-supporting-text" style={{ margin: 0 }}>
+            This works for anyone, no login required — share it, or add a custom domain below.
+          </p>
+        </Card>
+      ) : null}
+
       {domains === null ? (
         <p className="pf-supporting-text">Loading…</p>
       ) : (
@@ -139,7 +196,18 @@ export function DomainsPanel({ siteId, onClose }: { siteId: string; onClose: () 
         <FilledButton type="submit" disabled={adding || hostname.trim() === ""}>
           {adding ? "Adding…" : "Add domain"}
         </FilledButton>
-        {error ? <p className="pf-error-text">{error}</p> : null}
+        {addError?.kind === "plan_required" ? (
+          <Card variant="filled" style={{ padding: "0.6rem", display: "grid", gap: "0.4rem" }}>
+            <p className="pf-error-text" style={{ margin: 0 }}>
+              {addError.message}
+            </p>
+            <FilledButton onClick={onOpenBilling} style={{ justifySelf: "start" }}>
+              Upgrade to Pro
+            </FilledButton>
+          </Card>
+        ) : addError ? (
+          <p className="pf-error-text">{addError.message}</p>
+        ) : null}
       </form>
 
       <details className="pf-supporting-text">

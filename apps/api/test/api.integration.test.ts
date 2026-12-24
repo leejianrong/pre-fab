@@ -173,7 +173,21 @@ describe("apps/api — the one write path", () => {
 
     const firstPublish = await app.inject({ method: "POST", url: `/v1/sites/${site.id}/publish`, headers: { cookie } });
     expect(firstPublish.statusCode).toBe(200);
-    const firstPublishId = (firstPublish.json() as { publish: { id: string } }).publish.id;
+    const firstPublishBody = firstPublish.json() as { publish: { id: string }; liveUrl: string; publicUrl: string };
+    const firstPublishId = firstPublishBody.publish.id;
+
+    // KAN-1253: `liveUrl` stays the authenticated preview route (relative,
+    // requires the owner's own session — packages/commands's integration
+    // test exercises this exact shape). `publicUrl` is the new field: the
+    // real, unauthenticated public address a stranger can actually load.
+    expect(firstPublishBody.liveUrl).toBe(`/v1/sites/${site.id}/live/`);
+    expect(firstPublishBody.publicUrl).toBe(`https://${site.slug}.${TEST_PLATFORM_HOST}`);
+
+    // And it's genuinely unauthenticated — no cookie sent — via the same
+    // host-based routing fallback exercised below.
+    const publicResponse = await app.inject({ method: "GET", url: "/", headers: { host: `${site.slug}.${TEST_PLATFORM_HOST}` } });
+    expect(publicResponse.statusCode).toBe(200);
+    expect(publicResponse.body).toContain(heroHeading(page));
 
     const live1 = await app.inject({ method: "GET", url: `/v1/sites/${site.id}/live/`, headers: { cookie } });
     expect(live1.statusCode).toBe(302);
@@ -212,6 +226,22 @@ describe("apps/api — the one write path", () => {
     expect(bundle3.body).toContain(heroHeading(page));
     expect(bundle3.body).not.toContain("Changed after first publish");
   }, 60_000);
+
+  it("site.get includes the site's free public address (KAN-1253)", async () => {
+    const { cookie } = await seedAccountAndLogin(`site-get-${newUlid()}@example.com`);
+    const created = await app.inject({
+      method: "POST",
+      url: "/v1/sites",
+      headers: { cookie },
+      payload: { slug: `site-get-${newUlid()}`, name: "Site Get" },
+    });
+    const { site } = created.json() as CreatedSite;
+
+    const fetched = await app.inject({ method: "GET", url: `/v1/sites/${site.id}`, headers: { cookie } });
+    expect(fetched.statusCode).toBe(200);
+    const body = fetched.json() as { slug: string; publicUrl: string };
+    expect(body.publicUrl).toBe(`https://${body.slug}.${TEST_PLATFORM_HOST}`);
+  });
 
   it("a site outline returns every page and block with ids, types and a one-line summary (R14)", async () => {
     const { cookie } = await seedAccountAndLogin(`outline-${newUlid()}@example.com`);
@@ -452,6 +482,36 @@ describe("template fork-on-use (Slice 3, ADR-0011)", () => {
     });
     expect(edit.statusCode).toBe(404);
   });
+
+  it("rejects forking onto an already-taken site slug with a 409, not an opaque 500 (audit C1)", async () => {
+    const { cookie } = await seedAccountAndLogin(`fork-slug-${newUlid()}@example.com`);
+    const list = await app.inject({ method: "GET", url: "/v1/templates", headers: { cookie } });
+    const templateId = (list.json() as Array<{ id: string }>)[0]!.id;
+    const slug = `fork-slug-${newUlid()}`;
+
+    const first = await app.inject({
+      method: "POST",
+      url: `/v1/templates/${templateId}/use`,
+      headers: { cookie },
+      payload: { slug, name: "First fork" },
+    });
+    expect(first.statusCode).toBe(200);
+
+    // A second fork onto the same slug — e.g. a returning account, or two
+    // accounts both taking the client's unsuffixed default of the raw
+    // template id — must be a clean 409, never the internal-error catch-all.
+    const collision = await app.inject({
+      method: "POST",
+      url: `/v1/templates/${templateId}/use`,
+      headers: { cookie },
+      payload: { slug, name: "Second fork" },
+    });
+    expect(collision.statusCode).toBe(409);
+    const body = collision.json() as { error: { code: string; message: string; details?: { slug?: string } } };
+    expect(body.error.code).toBe("conflict");
+    expect(body.error.message).toContain(slug);
+    expect(body.error.details?.slug).toBe(slug);
+  });
 });
 
 describe("custom domains (Slice 4, ADR-0007) — against the fake provider", () => {
@@ -675,6 +735,188 @@ describe("host-based public routing (Slice 4, R1) — <slug>.<platformHost> and 
   it("404s for a host that matches nothing", async () => {
     const response = await app.inject({ method: "GET", url: "/", headers: { host: "nobody-has-this.example.test" } });
     expect(response.statusCode).toBe(404);
+  });
+
+  // KAN-1262: a bundle route is a directory holding an index.html (Astro
+  // builds in directory format). Asking for the bare directory path used
+  // to `stat` the directory successfully and then try to stream it as a
+  // file, which Fastify rejects as FST_ERR_REP_INVALID_PAYLOAD_TYPE — an
+  // opaque 500 where every real static file server answers with a
+  // redirect to the canonical trailing-slash form.
+  it("redirects a bare directory-style path to its trailing-slash form instead of 500ing", async () => {
+    const { cookie } = await seedAccountAndLogin(`host-dirslash-${newUlid()}@example.com`);
+    const created = await app.inject({
+      method: "POST",
+      url: "/v1/sites",
+      headers: { cookie },
+      payload: { slug: `host-dirslash-${newUlid()}`, name: "Dir Slash" },
+    });
+    const { site } = created.json() as CreatedSite;
+
+    const extraPage = await app.inject({
+      method: "POST",
+      url: `/v1/sites/${site.id}/pages`,
+      headers: { cookie },
+      payload: { slug: "shop", title: "Shop" },
+    });
+    expect(extraPage.statusCode).toBe(200);
+    expect((await app.inject({ method: "POST", url: `/v1/sites/${site.id}/publish`, headers: { cookie } })).statusCode).toBe(200);
+
+    const host = `${site.slug}.${TEST_PLATFORM_HOST}`;
+    const bare = await app.inject({ method: "GET", url: "/shop", headers: { host } });
+    expect(bare.statusCode).toBe(302);
+    expect(bare.headers.location).toBe("/shop/");
+
+    const canonical = await app.inject({ method: "GET", url: "/shop/", headers: { host } });
+    expect(canonical.statusCode).toBe(200);
+
+    // A query string survives the redirect rather than being dropped.
+    const withQuery = await app.inject({ method: "GET", url: "/shop?utm=1", headers: { host } });
+    expect(withQuery.statusCode).toBe(302);
+    expect(withQuery.headers.location).toBe("/shop/?utm=1");
+
+    // A path that matches no file at all is still a plain 404, not a redirect.
+    const missing = await app.inject({ method: "GET", url: "/nothing-here", headers: { host } });
+    expect(missing.statusCode).toBe(404);
+  });
+});
+
+// KAN-1272: `pages(site_id, slug)` is UNIQUE, and a violation used to
+// propagate raw to the generic error handler as an opaque 500.
+describe("site.clone (PRE-78)", () => {
+  it("duplicates theme and pages into a new site with fresh ids, and leaves the source untouched", async () => {
+    const { cookie } = await seedAccountAndLogin(`site-clone-${newUlid()}@example.com`);
+    const created = await app.inject({ method: "POST", url: "/v1/sites", headers: { cookie }, payload: { slug: `clone-src-${newUlid()}`, name: "Source" } });
+    const { site, page } = created.json() as CreatedSite;
+    const blockId = newUlid();
+    const write = await app.inject({
+      method: "PUT",
+      url: `/v1/sites/${site.id}/pages/${page.id}`,
+      headers: { cookie },
+      payload: {
+        title: "Home",
+        slug: "home",
+        expectedVersion: page.version,
+        seo: { description: "Source page" },
+        blocks: [{ id: blockId, type: "heading", parent: null, order: 1000, schemaVersion: 1, props: { text: "Hello", level: "h1", size: "display", align: "left" }, responsive: {} }],
+      },
+    });
+    expect(write.statusCode).toBe(200);
+
+    const clone = await app.inject({ method: "POST", url: `/v1/sites/${site.id}/clone`, headers: { cookie }, payload: { slug: `clone-dst-${newUlid()}`, name: "Copy" } });
+    expect(clone.statusCode).toBe(200);
+    const body = clone.json() as { site: { id: string; name: string }; pages: PageDocument[]; clonedFrom: string };
+    expect(body.clonedFrom).toBe(site.id);
+    expect(body.site.id).not.toBe(site.id);
+    const copied = body.pages.find((p) => p.slug === "home")!;
+    expect(copied.seo?.description).toBe("Source page");
+    expect(copied.blocks).toHaveLength(1);
+    expect(copied.blocks[0]!.id).not.toBe(blockId);
+
+    const dup = await app.inject({ method: "POST", url: `/v1/sites/${site.id}/clone`, headers: { cookie }, payload: { slug: (clone.json() as { site: { slug: string } }).site.slug, name: "Again" } });
+    expect(dup.statusCode).toBe(409);
+  });
+});
+
+describe("page.write seo (PRE-82)", () => {
+  it("stores seo, keeps it when a later write omits it, clears it with {}, and rejects a bad share image", async () => {
+    const { cookie } = await seedAccountAndLogin(`page-seo-${newUlid()}@example.com`);
+    const created = await app.inject({
+      method: "POST",
+      url: "/v1/sites",
+      headers: { cookie },
+      payload: { slug: `page-seo-${newUlid()}`, name: "Page seo" },
+    });
+    const { site, page } = created.json() as CreatedSite;
+    const url = `/v1/sites/${site.id}/pages/${page.id}`;
+    const write = (payload: Record<string, unknown>) => app.inject({ method: "PUT", url, headers: { cookie }, payload });
+
+    const set = await write({ title: "Home", slug: "home", blocks: [], expectedVersion: page.version, seo: { description: "Fresh bread", shareImage: "/img/share.jpg" } });
+    expect(set.statusCode).toBe(200);
+    const v1 = set.json() as { version: number; seo?: { description?: string } };
+    expect(v1.seo?.description).toBe("Fresh bread");
+
+    // An older client that never sends seo must not wipe it.
+    const keep = await write({ title: "Home 2", slug: "home", blocks: [], expectedVersion: v1.version });
+    expect((keep.json() as { seo?: { description?: string } }).seo?.description).toBe("Fresh bread");
+    const v2 = (keep.json() as { version: number }).version;
+
+    const bad = await write({ title: "Home 2", slug: "home", blocks: [], expectedVersion: v2, seo: { shareImage: "javascript:alert(1)" } });
+    expect(bad.statusCode).toBe(400);
+
+    const cleared = await write({ title: "Home 2", slug: "home", blocks: [], expectedVersion: v2, seo: {} });
+    expect(cleared.statusCode).toBe(200);
+    expect((cleared.json() as { seo?: unknown }).seo).toBeUndefined();
+  });
+});
+
+describe("page.create / page.write slug uniqueness (KAN-1272)", () => {
+  it("rejects a duplicate page slug with a 409 naming the slug, not an opaque 500", async () => {
+    const { cookie } = await seedAccountAndLogin(`page-slug-${newUlid()}@example.com`);
+    const created = await app.inject({
+      method: "POST",
+      url: "/v1/sites",
+      headers: { cookie },
+      payload: { slug: `page-slug-${newUlid()}`, name: "Page slugs" },
+    });
+    const { site } = created.json() as CreatedSite;
+
+    const first = await app.inject({
+      method: "POST",
+      url: `/v1/sites/${site.id}/pages`,
+      headers: { cookie },
+      payload: { slug: "about", title: "About" },
+    });
+    expect(first.statusCode).toBe(200);
+
+    const duplicate = await app.inject({
+      method: "POST",
+      url: `/v1/sites/${site.id}/pages`,
+      headers: { cookie },
+      payload: { slug: "about", title: "About again" },
+    });
+    expect(duplicate.statusCode).toBe(409);
+    const body = duplicate.json() as { error: { code: string; message: string; details?: { slug?: string } } };
+    expect(body.error.code).toBe("conflict");
+    expect(body.error.message).toContain("about");
+    expect(body.error.details?.slug).toBe("about");
+
+    // The site's default "home" page is equally protected.
+    const homeClash = await app.inject({
+      method: "POST",
+      url: `/v1/sites/${site.id}/pages`,
+      headers: { cookie },
+      payload: { slug: "home", title: "Home again" },
+    });
+    expect(homeClash.statusCode).toBe(409);
+  });
+
+  it("rejects renaming a page onto another page's slug with the same 409", async () => {
+    const { cookie } = await seedAccountAndLogin(`page-rename-${newUlid()}@example.com`);
+    const created = await app.inject({
+      method: "POST",
+      url: "/v1/sites",
+      headers: { cookie },
+      payload: { slug: `page-rename-${newUlid()}`, name: "Page renames" },
+    });
+    const { site } = created.json() as CreatedSite;
+
+    const other = await app.inject({
+      method: "POST",
+      url: `/v1/sites/${site.id}/pages`,
+      headers: { cookie },
+      payload: { slug: "contact", title: "Contact" },
+    });
+    const otherPage = other.json() as PageDocument;
+
+    const renamed = await app.inject({
+      method: "PUT",
+      url: `/v1/sites/${site.id}/pages/${otherPage.id}`,
+      headers: { cookie },
+      payload: { title: "Contact", slug: "home", blocks: [], expectedVersion: otherPage.version },
+    });
+    expect(renamed.statusCode).toBe(409);
+    expect((renamed.json() as { error: { code: string } }).error.code).toBe("conflict");
   });
 });
 

@@ -218,34 +218,21 @@ a {
   );
 }
 
-/* SideSheet */
-.pf-scrim {
-  position: fixed;
-  inset: 0;
-  background: color-mix(in srgb, var(--md-sys-color-scrim) 40%, transparent);
-  display: flex;
-  justify-content: flex-end;
-  z-index: 50;
-}
-
+/* SideSheet — audit H4: docked ("standard" M3 side sheet) beside the Puck
+   canvas, not floating over it ("modal" side sheet, the old pattern — see
+   ui/SideSheet.tsx's comment for why that direction was chosen). Rendered
+   as a plain flex sibling of `.pf-puck-canvas` (SiteEditor.tsx), so this
+   only needs its own width/scroll/visual treatment — no `position: fixed`,
+   no scrim, no slide-in animation racing a click-outside handler. */
 .pf-side-sheet {
+  flex: none;
   height: 100%;
   background: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface);
-  box-shadow: var(--md-sys-elevation-level2);
+  border-left: 1px solid var(--md-sys-color-outline-variant);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  animation: pf-slide-in var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-standard);
-}
-
-@keyframes pf-slide-in {
-  from {
-    transform: translateX(100%);
-  }
-  to {
-    transform: translateX(0);
-  }
 }
 
 .pf-side-sheet-header {
@@ -289,12 +276,70 @@ a {
   font-size: var(--md-sys-typescale-title-medium-size);
   font-weight: var(--md-sys-typescale-title-medium-weight);
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
+/* KAN-1280 / audit C3: with 10+ nav buttons plus the layout select, Save
+   and Publish, this row's natural (unwrapped) width is wider than a
+   1440px viewport — `flex-wrap: wrap` lets it fall to a second line
+   instead of forcing the whole editor into horizontal scroll. `min-width:
+   0` overrides a flex item's default `auto` (= its own min-content width,
+   the sum of every unwrapped button), which is what let this box refuse
+   to shrink below its full-row size in the first place. */
 .pf-top-app-bar-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.5rem;
+  min-width: 0;
+}
+
+/* Audit H1: the nav buttons used to be one flat, ungrouped row (Pages
+   Theme Domains Blog Products Orders Submissions Bookings Payments
+   Billing) with no visual structure at all. Each `.pf-nav-group` is a
+   flex item of `.pf-top-app-bar-actions` above — its own `flex-wrap`
+   lets a group's buttons fall to a second line on its own if even a full
+   row isn't enough room, but in practice the outer wrap (C3's fix)
+   almost always moves a whole group down together, keeping a group
+   visually intact. A `border-left` (instead of a separate divider
+   element) is what draws the boundary between groups — an element sitting
+   between two groups would itself be a wrappable flex item and could end
+   up alone at the start of a wrapped line with no group before it, which
+   a border on the group itself can't do since it travels with the group's
+   own box. */
+.pf-nav-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  padding-left: 0.625rem;
+}
+
+.pf-nav-group:first-child {
+  padding-left: 0;
+}
+
+.pf-nav-group + .pf-nav-group {
+  border-left: 1px solid var(--md-sys-color-outline-variant);
+}
+
+/* The visible cluster label (Content/Commerce/Engagement) is decorative —
+   `role="group"` + `aria-label` on the same element (SiteEditor.tsx) is
+   what actually names the cluster for assistive tech, so this span is
+   `aria-hidden` to avoid announcing the same word twice. */
+.pf-nav-group-label {
+  font-family: var(--md-ref-typeface-plain);
+  font-size: var(--md-sys-typescale-label-small-size);
+  font-weight: var(--md-sys-typescale-label-small-weight);
+  color: var(--md-sys-color-on-surface-variant);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  margin-right: 0.125rem;
 }
 
 /* Shared page/form layout (login, signup) */
@@ -591,4 +636,97 @@ a {
   font-family: var(--md-ref-typeface-plain);
   font-size: var(--md-sys-typescale-body-large-size);
   color: var(--md-sys-color-on-surface-variant);
+}
+
+/* PRE-81: ready-made sections, above Puck's block list in the left drawer. */
+.pf-section-picker {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem 0.75rem 0;
+}
+
+.pf-section-picker-title {
+  margin: 0.25rem 0 0;
+  font-size: var(--md-sys-typescale-label-large-size, 0.875rem);
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+}
+
+.pf-section-picker-hint {
+  margin: 0;
+  font-size: var(--md-sys-typescale-body-small-size, 0.75rem);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.pf-section-picker-list {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pf-section-picker-item {
+  display: grid;
+  gap: 0.125rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-medium, 0.75rem);
+  background: var(--md-sys-color-surface-container-low, transparent);
+  color: var(--md-sys-color-on-surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pf-section-picker-item:hover {
+  background: var(--md-sys-color-surface-container-high, var(--md-sys-color-surface-variant));
+}
+
+.pf-section-picker-item:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.pf-section-picker-name {
+  font-weight: 600;
+}
+
+.pf-section-picker-desc {
+  font-size: var(--md-sys-typescale-body-small-size, 0.75rem);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+/* PRE-85: first-run checklist */
+.pf-first-run {
+  display: flex;
+  align-items: center;
+  gap: var(--md-sys-spacing-3, 0.75rem);
+  padding: 0.5rem 1rem;
+  background: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  font-family: var(--md-ref-typeface-plain);
+  font-size: var(--md-sys-typescale-body-medium-size);
+}
+.pf-first-run-steps {
+  display: flex;
+  flex: 1;
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pf-first-run-step.is-done {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+.pf-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

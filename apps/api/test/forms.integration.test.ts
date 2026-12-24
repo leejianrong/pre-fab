@@ -248,6 +248,57 @@ describe("the runtime API — form submission (Slice 6, ADR-0007/ADR-0010)", () 
     expect(jsonBody[0]?.values.name).toBe("Ada, Lovelace");
   });
 
+  it("contacts.export lists only consented email sign-ups, de-duplicated case-insensitively (PRE-77)", async () => {
+    const cookie = await seedAccountAndLogin(`forms-contacts-${newUlid()}@example.com`);
+    const { siteId, formId } = await createPublishedFormSite(cookie, {
+      ...formDefaultProps,
+      heading: "Newsletter",
+      fields: [
+        { type: "email", label: "Email", name: "email", required: true, options: "" },
+        { type: "checkbox", label: "Consent", name: "consent", required: true, options: "" },
+      ],
+    });
+    const submit = (values: Record<string, string>) =>
+      app.inject({ method: "POST", url: `/v1/runtime/forms/${formId}/submissions`, payload: { values } });
+    await submit({ email: "Ada@Example.com", consent: "true" });
+    await submit({ email: "ada@example.com", consent: "true" });
+    await submit({ email: "no-consent@example.com", consent: "" });
+
+    const json = await app.inject({ method: "GET", url: `/v1/sites/${siteId}/contacts/export?format=json`, headers: { cookie } });
+    expect(json.statusCode).toBe(200);
+    const rows = json.json() as Array<{ email: string; forms: string[] }>;
+    expect(rows.map((r) => r.email)).toEqual(["Ada@Example.com"]);
+    expect(rows[0]?.forms).toEqual(["Newsletter"]);
+
+    const csv = await app.inject({ method: "GET", url: `/v1/sites/${siteId}/contacts/export`, headers: { cookie } });
+    expect(csv.headers["content-type"]).toContain("text/csv");
+    expect(csv.body).toContain("Ada@Example.com");
+    expect(csv.body).not.toContain("no-consent");
+  });
+
+  it("reports usage counts for the site (usage.get), scoped to the signed-in owner's site", async () => {
+    const cookie = await seedAccountAndLogin(`forms-usage-${newUlid()}@example.com`);
+    const { siteId, formId } = await createPublishedFormSite(cookie);
+    for (const name of ["A", "B"]) {
+      await app.inject({
+        method: "POST",
+        url: `/v1/runtime/forms/${formId}/submissions`,
+        payload: { values: { name, email: `${name}@example.com`, message: "hi" } },
+      });
+    }
+    const usage = await app.inject({ method: "GET", url: `/v1/sites/${siteId}/usage`, headers: { cookie } });
+    expect(usage.statusCode).toBe(200);
+    expect(usage.json()).toMatchObject({
+      submissions: { thisMonth: 2, total: 2 },
+      bookings: { thisMonth: 0, total: 0 },
+      eventSignups: { thisMonth: 0, total: 0 },
+    });
+
+    const other = await seedAccountAndLogin(`forms-usage-other-${newUlid()}@example.com`);
+    const denied = await app.inject({ method: "GET", url: `/v1/sites/${siteId}/usage`, headers: { cookie: other } });
+    expect([403, 404]).toContain(denied.statusCode);
+  });
+
   it("deletes a single submission on request (PDPA/GDPR), leaving others intact", async () => {
     const cookie = await seedAccountAndLogin(`forms-delete-${newUlid()}@example.com`);
     const { siteId, formId } = await createPublishedFormSite(cookie);
@@ -275,6 +326,24 @@ describe("the runtime API — form submission (Slice 6, ADR-0007/ADR-0010)", () 
     const list = await app.inject({ method: "GET", url: `/v1/sites/${siteId}/forms/${formId}/submissions`, headers: { cookie } });
     const body = list.json() as { submissions: Array<{ id: string }> };
     expect(body.submissions.map((s) => s.id)).toEqual([secondId]);
+  });
+
+  it("exports a single submission as JSON, and 404s for another form's id", async () => {
+    const cookie = await seedAccountAndLogin(`forms-getone-${newUlid()}@example.com`);
+    const { siteId, formId } = await createPublishedFormSite(cookie);
+    const created = await app.inject({
+      method: "POST",
+      url: `/v1/runtime/forms/${formId}/submissions`,
+      payload: { values: { name: "A", email: "a@example.com", message: "one" } },
+    });
+    const id = (created.json() as { id: string }).id;
+
+    const get = await app.inject({ method: "GET", url: `/v1/sites/${siteId}/forms/${formId}/submissions/${id}`, headers: { cookie } });
+    expect(get.statusCode).toBe(200);
+    expect(get.json()).toMatchObject({ id, formId, values: { email: "a@example.com" } });
+
+    const wrongForm = await app.inject({ method: "GET", url: `/v1/sites/${siteId}/forms/${newUlid()}/submissions/${id}`, headers: { cookie } });
+    expect(wrongForm.statusCode).toBe(404);
   });
 
   it("retries a failed webhook delivery once it's due (Integration: webhook retry and backoff)", async () => {
@@ -309,5 +378,81 @@ describe("the runtime API — form submission (Slice 6, ADR-0007/ADR-0010)", () 
     expect(retry.statusCode).toBe(200);
     expect((retry.json() as { retried: number }).retried).toBe(1);
     expect(webhookCalls).toHaveLength(2); // the retried, successful attempt
+  });
+});
+
+describe("webhook-deliveries.list (KAN-1264): owner-facing delivery status read", () => {
+  it("lists a delivery's status/attempt count regardless of outcome, newest first", async () => {
+    const cookie = await seedAccountAndLogin(`forms-webhookdeliveries-${newUlid()}@example.com`);
+    const { siteId, formId } = await createPublishedFormSite(cookie);
+    await app.inject({
+      method: "PUT",
+      url: `/v1/sites/${siteId}/forms/${formId}`,
+      headers: { cookie },
+      payload: { webhookUrl: "https://hooks.example.test/inbound", webhookSecret: "shh" },
+    });
+
+    // First submission's webhook delivery fails immediately.
+    webhookShouldFail = true;
+    const first = await app.inject({
+      method: "POST",
+      url: `/v1/runtime/forms/${formId}/submissions`,
+      payload: { values: { name: "A", email: "a@example.com", message: "one" } },
+    });
+    expect(first.statusCode).toBe(201);
+
+    // Second submission's webhook delivery succeeds.
+    webhookShouldFail = false;
+    const second = await app.inject({
+      method: "POST",
+      url: `/v1/runtime/forms/${formId}/submissions`,
+      payload: { values: { name: "B", email: "b@example.com", message: "two" } },
+    });
+    expect(second.statusCode).toBe(201);
+
+    const list = await app.inject({ method: "GET", url: `/v1/sites/${siteId}/forms/${formId}/webhook-deliveries`, headers: { cookie } });
+    expect(list.statusCode).toBe(200);
+    const body = list.json() as { deliveries: Array<{ status: string; attempt: number; url: string; lastError: string | null }>; total: number };
+    expect(body.total).toBe(2);
+    // Newest first: the second (successful) delivery, then the first (failed, pending retry).
+    expect(body.deliveries[0]?.status).toBe("success");
+    expect(body.deliveries[0]?.attempt).toBe(1);
+    expect(body.deliveries[1]?.status).toBe("pending");
+    expect(body.deliveries[1]?.attempt).toBe(1);
+    expect(body.deliveries[1]?.lastError).toBeTruthy();
+    for (const delivery of body.deliveries) expect(delivery.url).toBe("https://hooks.example.test/inbound");
+  });
+
+  it("a webhook delivery for one form is invisible when listed under another form's id, and paginates", async () => {
+    const cookie = await seedAccountAndLogin(`forms-webhookdeliveries-scope-${newUlid()}@example.com`);
+    const { siteId, formId } = await createPublishedFormSite(cookie);
+    await app.inject({
+      method: "PUT",
+      url: `/v1/sites/${siteId}/forms/${formId}`,
+      headers: { cookie },
+      payload: { webhookUrl: "https://hooks.example.test/inbound" },
+    });
+    await app.inject({
+      method: "POST",
+      url: `/v1/runtime/forms/${formId}/submissions`,
+      payload: { values: { name: "A", email: "a@example.com", message: "hi" } },
+    });
+
+    const otherFormList = await app.inject({
+      method: "GET",
+      url: `/v1/sites/${siteId}/forms/${newUlid()}/webhook-deliveries`,
+      headers: { cookie },
+    });
+    expect(otherFormList.statusCode).toBe(200);
+    expect((otherFormList.json() as { total: number }).total).toBe(0);
+
+    const paged = await app.inject({
+      method: "GET",
+      url: `/v1/sites/${siteId}/forms/${formId}/webhook-deliveries?limit=1&offset=0`,
+      headers: { cookie },
+    });
+    const pagedBody = paged.json() as { deliveries: unknown[]; total: number };
+    expect(pagedBody.total).toBe(1);
+    expect(pagedBody.deliveries).toHaveLength(1);
   });
 });

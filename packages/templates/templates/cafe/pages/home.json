@@ -38,10 +38,22 @@
         "subheading": "Open every day from 7am, on the corner of Elm and 5th.",
         "ctaLabel": "See the menu",
         "ctaHref": "#menu",
-        "background": "background"
+        "background": "background",
+        "backgroundImage": "https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=1200&q=60"
       },
       "responsive": {},
       "scrollReveal": true
+    },
+    {
+      "id": "01MAH6W50K42T6YS7M7WQQCBS7",
+      "type": "spacer",
+      "parent": null,
+      "order": 2500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "section"
+      },
+      "responsive": {}
     },
     {
       "id": "01M136AM1E82KHCPZYQGNVQTVD",
@@ -95,18 +107,30 @@
         "columns": 3,
         "images": [
           {
-            "src": "https://images.unsplash.com/photo-1445116572660-236099ec97a0?w=900&q=80",
+            "src": "https://images.unsplash.com/photo-1445116572660-236099ec97a0?w=600&q=65",
             "alt": "Latte art on a wooden table"
           },
           {
-            "src": "https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=900&q=80",
+            "src": "https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=600&q=65",
             "alt": "Café interior seating area"
           },
           {
-            "src": "https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=900&q=80",
+            "src": "https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=600&q=65",
             "alt": "Pastries in a display case"
           }
-        ]
+        ],
+        "aspect": "landscape"
+      },
+      "responsive": {}
+    },
+    {
+      "id": "01MAH6W50KBXDD1C9B2PD5VXK0",
+      "type": "spacer",
+      "parent": null,
+      "order": 5500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "lg"
       },
       "responsive": {}
     },
@@ -119,6 +143,17 @@
       "props": {
         "query": "5th Ave & Elm St",
         "height": "md"
+      },
+      "responsive": {}
+    },
+    {
+      "id": "01MAH6W50KCKVSFADSQV2YM5HQ",
+      "type": "spacer",
+      "parent": null,
+      "order": 6500,
+      "schemaVersion": 1,
+      "props": {
+        "height": "lg"
       },
       "responsive": {}
     },

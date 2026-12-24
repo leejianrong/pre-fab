@@ -1,4 +1,10 @@
 import type { PoolClient } from "pg";
+// A losing concurrent INSERT/UPDATE against
+// `bookings_site_id_starts_at_confirmed_idx` surfaces as Postgres'
+// unique-violation SQLSTATE (ADR-0006, applied to slot exclusivity rather
+// than a version counter) — classified by the package-level helper so the
+// SQLSTATE itself is written down exactly once (KAN-1272).
+import { isUniqueViolation } from "../pg-errors.js";
 
 export type BookingStatus = "confirmed" | "canceled";
 
@@ -53,13 +59,6 @@ function rowToBooking(row: RawBookingRow): Booking {
     createdAt: row.created_at,
     canceledAt: row.canceled_at,
   };
-}
-
-/** Postgres' unique-violation SQLSTATE — how a losing concurrent INSERT/UPDATE against `bookings_site_id_starts_at_confirmed_idx` actually surfaces (ADR-0006, applied to slot exclusivity rather than a version counter). */
-const UNIQUE_VIOLATION = "23505";
-
-function isUniqueViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "code" in error && (error as { code?: unknown }).code === UNIQUE_VIOLATION;
 }
 
 export type CreateBookingResult = { ok: true; booking: Booking } | { ok: false; reason: "slot_taken" };
@@ -137,6 +136,11 @@ export async function cancelBooking(client: PoolClient, siteId: string, bookingI
     [bookingId, siteId],
   );
   return result.rows[0] ? rowToBooking(result.rows[0]) : null;
+}
+
+/** PDPA/GDPR hard delete of one booking record. Callers must refuse a still-confirmed booking: deleting it would orphan its calendar event and silently free the slot. */
+export async function deleteBooking(client: PoolClient, siteId: string, bookingId: string): Promise<void> {
+  await client.query(`DELETE FROM bookings WHERE site_id = $1 AND id = $2`, [siteId, bookingId]);
 }
 
 export async function setBookingExternalEventId(client: PoolClient, siteId: string, bookingId: string, externalEventId: string | null): Promise<void> {

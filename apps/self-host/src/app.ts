@@ -418,7 +418,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
         reply.status(404);
         return { error: { code: "not_found", message: "booking not found" } };
       }
-      return { id: booking.id, startsAt: booking.startsAt, endsAt: booking.endsAt, visitorName: booking.visitorName, visitorTimezone: booking.visitorTimezone };
+      return { id: booking.id, startsAt: booking.startsAt, endsAt: booking.endsAt, visitorName: booking.visitorName, visitorTimezone: booking.visitorTimezone, status: booking.status };
     },
   );
 
@@ -1095,7 +1095,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       return reply.status(404).send({ error: { code: "not_found", message: "not found" } });
     }
     const wildcardPath = request.url.split("?")[0]?.replace(/^\//, "") ?? "";
-    return serveBundleFile(bundleDir, wildcardPath, reply);
+    return serveBundleFile(bundleDir, wildcardPath, reply, request.url);
   });
 
   return app;

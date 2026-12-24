@@ -14,4 +14,14 @@ export const galleryFields: Fields<GalleryProps> = {
     },
   },
   columns: { type: "number", label: "Columns", min: 1, max: 4 },
+  aspect: {
+    type: "select",
+    label: "Image shape",
+    options: [
+      { label: "Natural", value: "natural" },
+      { label: "Square", value: "square" },
+      { label: "Landscape", value: "landscape" },
+      { label: "Portrait", value: "portrait" },
+    ],
+  },
 };

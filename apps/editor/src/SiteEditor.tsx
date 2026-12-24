@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { Puck, type Data } from "@puckeditor/core";
 import {
   applyFreePositions,
@@ -14,27 +14,48 @@ import {
   PuckIdBridge,
   PUCK_KNOWN_TYPES,
 } from "@prefab/puck-adapter";
-import { ApiClientError, type PageDocument, type SiteSummary, type ThemeDocument, type ThemeTokens } from "@prefab/api-client";
+import { ApiClientError, type PageDocument, type PageSummary, type SiteSummary, type ThemeDocument, type ThemeTokens } from "@prefab/api-client";
 import type { BlockNode, FreeRect, LayoutMode } from "@prefab/schema";
 import { UnknownBlockList } from "./UnknownBlockList.js";
 import { ThemeEditor } from "./ThemeEditor.js";
+import { PagesPanel } from "./PagesPanel.js";
 import { DomainsPanel } from "./DomainsPanel.js";
 import { BlogPanel } from "./BlogPanel.js";
 import { ProductsPanel } from "./ProductsPanel.js";
 import { OrdersPanel } from "./OrdersPanel.js";
 import { SubmissionsPanel } from "./SubmissionsPanel.js";
+import { PaymentsPanel } from "./PaymentsPanel.js";
+import { BillingPanel } from "./BillingPanel.js";
+import { BookingsPanel } from "./BookingsPanel.js";
+import { AccountMenu } from "./AccountMenu.js";
+import { SectionPicker } from "./SectionPicker.js";
+import { FirstRunChecklist } from "./FirstRunChecklist.js";
+import { checklistProgress } from "./first-run-checklist.js";
 import { api } from "./api.js";
 import {
+  Card,
   Dialog,
   FilledButton,
-  IconButton,
   LoadingIndicator,
+  NavButton,
   OutlinedButton,
   SelectField,
   StatusBadge,
   TextButton,
   TopAppBar,
 } from "./ui/index.js";
+import {
+  BillingIcon,
+  BlogIcon,
+  BookingsIcon,
+  DomainsIcon,
+  OrdersIcon,
+  PagesIcon,
+  PaymentsIcon,
+  ProductsIcon,
+  SubmissionsIcon,
+  ThemeIcon,
+} from "./ui/nav-icons.js";
 
 type Status = "idle" | "saving" | "saved" | "publishing" | "published";
 
@@ -113,30 +134,54 @@ export function SiteEditor({
   siteId,
   firstRun,
   onBack,
+  onLoggedOut,
 }: {
   siteId: string;
   firstRun?: boolean;
   onBack: () => void;
+  onLoggedOut: () => void;
 }) {
   const [site, setSite] = useState<SiteSummary | null>(null);
   const [theme, setTheme] = useState<ThemeDocument | null>(null);
+  // KAN-1263: the site's full page list, kept alongside the single `page`
+  // currently open in the canvas — PagesPanel reads this to render the
+  // switcher/list, and `pages.length === 0` (only reachable today via a
+  // hand-crafted site with no `page.create` call yet — there's no
+  // `page.delete` mutation) is what used to make SiteEditor throw instead
+  // of letting the owner create a first page from this same screen. `null`
+  // means "still loading," distinct from the real empty-array case.
+  const [pages, setPages] = useState<PageSummary[] | null>(null);
   const [page, setPage] = useState<PageDocument | null>(null);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
   const [showFirstRunBanner, setShowFirstRunBanner] = useState(Boolean(firstRun));
+  const [checklistData, setChecklistData] = useState<{ content: Array<{ type: string; props: Record<string, unknown> }> } | null>(null);
   // Whether this site had ever gone live before this component mounted —
   // set once, from the publish history fetched alongside the page. Drives
   // the one-time celebration below: a site's first publish only, never a
   // republish (SLICES.md: "a guided first edit and a publish celebration
   // moment").
   const hadPublishBefore = useRef(false);
-  const [celebration, setCelebration] = useState<{ liveUrl: string } | null>(null);
+  // KAN-1253: `publicUrl` is the real, unauthenticated public address —
+  // this is the link an owner can actually hand to someone else.
+  // `previewUrl` is the authenticated "preview as me" route (resolved from
+  // the relative `liveUrl` the publish API returns) — shown only as a
+  // secondary link, since it 401s for anyone but the owner's own session.
+  const [celebration, setCelebration] = useState<{ publicUrl: string; previewUrl: string } | null>(null);
 
   // Puck owns live editing state internally once mounted (an "initial
   // value" component, not a fully controlled one) — these track what the
   // canvas holds and what the server last accepted, independently of
   // React re-renders, so a save never resets what the user is mid-editing.
-  const idBridge = useRef(new PuckIdBridge()).current;
+  // KAN-1263: keyed on page?.id (a fresh bridge per page), not a
+  // component-lifetime singleton — Puck fully remounts on every page switch
+  // (`key={page.id}` below), and its raw, non-ULID ids for a
+  // freshly-dropped block are minted from Puck's own internal counters,
+  // which can plausibly repeat across two separate mounts. A bridge that
+  // outlived a page switch could resolve a brand-new block on page B to the
+  // same ULID already minted for an unrelated block on page A the first
+  // time this component ever exercised switching between two real pages.
+  const idBridge = useMemo(() => new PuckIdBridge(), [page?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const latestPuckData = useRef<Data | null>(null);
   const unknownBlocksRef = useRef<BlockNode[]>([]);
   const expectedVersionRef = useRef(0);
@@ -157,30 +202,73 @@ export function SiteEditor({
   const [layoutMode, setLayoutMode] = useState<LayoutMode>("flow");
   const [positions, setPositions] = useState<Map<string, FreeRect>>(new Map());
   const [themeEditorOpen, setThemeEditorOpen] = useState(false);
+  const [pagesPanelOpen, setPagesPanelOpen] = useState(false);
   const [domainsPanelOpen, setDomainsPanelOpen] = useState(false);
   const [blogPanelOpen, setBlogPanelOpen] = useState(false);
   const [productsPanelOpen, setProductsPanelOpen] = useState(false);
   const [ordersPanelOpen, setOrdersPanelOpen] = useState(false);
   const [submissionsPanelOpen, setSubmissionsPanelOpen] = useState(false);
+  const [paymentsPanelOpen, setPaymentsPanelOpen] = useState(false);
+  const [billingPanelOpen, setBillingPanelOpen] = useState(false);
+  const [bookingsPanelOpen, setBookingsPanelOpen] = useState(false);
+
+  // Audit H4: the SideSheets now dock beside the canvas (see
+  // ui/SideSheet.tsx) instead of floating over it, which means two open
+  // at once would sit side by side squeezing the canvas rather than
+  // simply stacking visually the way two overlays used to — so exactly
+  // one of these ten booleans is allowed to be true at a time.
+  // `openPanel` enforces that by construction: it flips every other
+  // panel-open setter false before flipping the requested one true,
+  // rather than each of the 10 buttons below only ever setting its own
+  // flag. Comparing sette function identity (`s === setter`) is safe here
+  // — React guarantees a given `useState` setter keeps the same identity
+  // for the lifetime of this component instance.
+  const panelSetters = [
+    setThemeEditorOpen,
+    setPagesPanelOpen,
+    setDomainsPanelOpen,
+    setBlogPanelOpen,
+    setProductsPanelOpen,
+    setOrdersPanelOpen,
+    setSubmissionsPanelOpen,
+    setPaymentsPanelOpen,
+    setBillingPanelOpen,
+    setBookingsPanelOpen,
+  ];
+
+  function openPanel(setter: Dispatch<SetStateAction<boolean>>) {
+    for (const s of panelSetters) s(s === setter);
+  }
+
+  // KAN-1267: DomainsPanel's own plan_required gate error opens this panel
+  // via this instead of embedding BillingPanel inline — `openPanel` above
+  // already closes Domains (and everything else) before opening Billing.
+  function openBillingFromDomains() {
+    openPanel(setBillingPanelOpen);
+  }
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [s, t, pages, publishes] = await Promise.all([
+      const [s, t, pageList, publishes] = await Promise.all([
         api.getSite(siteId),
         api.getTheme(siteId),
         api.listPages(siteId),
         api.listPublishes(siteId),
       ]);
-      const firstPage = pages[0];
-      if (!firstPage) throw new Error("this site has no pages yet");
-      const p = await api.getPage(siteId, firstPage.id);
+      // KAN-1263: a site with no pages yet no longer throws here — it opens
+      // straight into the empty-state screen below (`pages.length === 0`),
+      // which offers the same PagesPanel used to switch pages as the way to
+      // create the first one. `page` simply stays null until then.
+      const firstPage = pageList[0];
+      const p = firstPage ? await api.getPage(siteId, firstPage.id) : null;
       if (cancelled) return;
       hadPublishBefore.current = publishes.length > 0;
       setSite(s);
       setTheme(t);
+      setPages(pageList);
       setPage(p);
-      expectedVersionRef.current = p.version;
+      expectedVersionRef.current = p?.version ?? 0;
     })().catch((err) => setError(err instanceof Error ? err.message : String(err)));
     return () => {
       cancelled = true;
@@ -222,6 +310,19 @@ export function SiteEditor({
     setLayoutMode(page.layoutMode);
     setPositions(initialPositionsFromBlocks(page.blocks));
   }, [page?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // KAN-1263: `latestPuckData` is a ref, not state — nothing else re-seeds
+  // it when the editor switches to a different page (unlike the state
+  // above, which each have their own page?.id-keyed effect). Left stale,
+  // it would carry page A's last-known Puck data across a switch to page B;
+  // if the user then hit Save on page B without Puck ever firing `onChange`
+  // there first, handleSave's `latestPuckData.current ?? initialPuckData`
+  // fallback would silently write page A's content onto page B. Only
+  // matters once there's more than one page to switch between, which is
+  // exactly what this ticket makes possible for the first time.
+  useEffect(() => {
+    latestPuckData.current = null;
+  }, [page?.id]);
 
   // KAN-1219: Puck's own built-in ViewportControls (the zoom-level <select>
   // it renders next to the canvas, independent of the `header: () => <></>`
@@ -294,6 +395,7 @@ export function SiteEditor({
         slug: updatedDoc.slug,
         blocks,
         layoutMode,
+        seo: updatedDoc.seo,
         expectedVersion: expectedVersionRef.current,
       });
       expectedVersionRef.current = saved.version;
@@ -317,6 +419,29 @@ export function SiteEditor({
     setTheme(saved);
   }
 
+  // KAN-1263: swaps the canvas to an already-existing page. Deliberately
+  // lets a failure propagate to PagesPanel's own try/catch rather than
+  // setting this component's `error` state — a page fetch failing while
+  // switching shouldn't blow away the page the owner is still looking at
+  // (unlike the initial site load above, where there's no page on screen
+  // yet to lose).
+  async function handleSelectPage(pageId: string) {
+    if (page?.id === pageId) return;
+    const p = await api.getPage(siteId, pageId);
+    setPage(p);
+    expectedVersionRef.current = p.version;
+    setStatus("idle");
+  }
+
+  // KAN-1263: `page.create` already returns the full new PageDocument, so
+  // this switches straight to it without a second getPage round trip.
+  function handlePageCreated(created: PageDocument) {
+    setPages((prev) => [...(prev ?? []), { id: created.id, slug: created.slug, title: created.title }]);
+    setPage(created);
+    expectedVersionRef.current = created.version;
+    setStatus("idle");
+  }
+
   async function handlePublish() {
     setStatus("publishing");
     setError(null);
@@ -325,7 +450,7 @@ export function SiteEditor({
       setStatus("published");
       if (!hadPublishBefore.current) {
         hadPublishBefore.current = true;
-        setCelebration({ liveUrl: api.resolveUrl(result.liveUrl) });
+        setCelebration({ publicUrl: result.publicUrl, previewUrl: api.resolveUrl(result.liveUrl) });
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -342,9 +467,89 @@ export function SiteEditor({
     );
   }
 
-  if (!site || !theme || !page || !config || !initialPuckData) {
+  if (!site || !theme || pages === null) {
     return <LoadingIndicator label="Loading…" />;
   }
+
+  // KAN-1263: a site with zero pages (or, transiently, one still resolving
+  // its selected page's document) gets the same TopAppBar chrome but no
+  // canvas — the Pages panel is the only way in, and it's reachable from
+  // right here instead of a dead end.
+  if (pages.length === 0 || !page || !config || !initialPuckData) {
+    return (
+      <div style={{ height: "100vh", display: "flex", flexDirection: "column" }}>
+        <TopAppBar
+          leading={<TextButton onClick={onBack}>← Sites</TextButton>}
+          title={<strong>{site.name}</strong>}
+          actions={
+            <>
+              <NavButton icon={<PagesIcon />} active={pagesPanelOpen} onClick={() => openPanel(setPagesPanelOpen)}>
+                Pages
+              </NavButton>
+              <AccountMenu onLoggedOut={onLoggedOut} />
+            </>
+          }
+        />
+        <div style={{ flex: 1, display: "grid", placeItems: "center", padding: "2rem" }}>
+          {pages.length === 0 ? (
+            <Card style={{ maxWidth: 420, textAlign: "center", display: "grid", gap: "0.75rem" }}>
+              <h2 className="pf-dialog-headline" style={{ margin: 0 }}>
+                Add your first page
+              </h2>
+              <p className="pf-supporting-text" style={{ margin: 0 }}>
+                This site doesn't have any pages yet — add one to start editing.
+              </p>
+              <FilledButton onClick={() => openPanel(setPagesPanelOpen)}>+ Add a page</FilledButton>
+            </Card>
+          ) : (
+            <LoadingIndicator label="Loading…" />
+          )}
+        </div>
+        {pagesPanelOpen ? (
+          <PagesPanel
+            siteId={siteId}
+            pages={pages}
+            currentPageId={page?.id ?? null}
+            onSelect={handleSelectPage}
+            onCreated={handlePageCreated}
+            onClose={() => setPagesPanelOpen(false)}
+          />
+        ) : null}
+      </div>
+    );
+  }
+
+  // Audit H4: exactly one of these is ever true at once (openPanel above
+  // enforces it), so this resolves to at most one docked panel — laid out
+  // as a flex sibling of `.pf-puck-canvas` below, not stacked overlays.
+  const dockedPanel = themeEditorOpen ? (
+    <ThemeEditor tokens={theme.tokens} onSave={handleSaveTheme} onClose={() => setThemeEditorOpen(false)} />
+  ) : pagesPanelOpen ? (
+    <PagesPanel
+      siteId={siteId}
+      pages={pages}
+      currentPageId={page.id}
+      onSelect={handleSelectPage}
+      onCreated={handlePageCreated}
+      onClose={() => setPagesPanelOpen(false)}
+    />
+  ) : domainsPanelOpen ? (
+    <DomainsPanel siteId={siteId} publicUrl={site.publicUrl} onClose={() => setDomainsPanelOpen(false)} onOpenBilling={openBillingFromDomains} />
+  ) : blogPanelOpen ? (
+    <BlogPanel siteId={siteId} onClose={() => setBlogPanelOpen(false)} />
+  ) : productsPanelOpen ? (
+    <ProductsPanel siteId={siteId} onClose={() => setProductsPanelOpen(false)} />
+  ) : ordersPanelOpen ? (
+    <OrdersPanel siteId={siteId} onClose={() => setOrdersPanelOpen(false)} />
+  ) : submissionsPanelOpen ? (
+    <SubmissionsPanel siteId={siteId} page={page} onClose={() => setSubmissionsPanelOpen(false)} />
+  ) : bookingsPanelOpen ? (
+    <BookingsPanel siteId={siteId} pages={pages} onClose={() => setBookingsPanelOpen(false)} />
+  ) : paymentsPanelOpen ? (
+    <PaymentsPanel siteId={siteId} pages={pages} onClose={() => setPaymentsPanelOpen(false)} />
+  ) : billingPanelOpen ? (
+    <BillingPanel siteId={siteId} onClose={() => setBillingPanelOpen(false)} />
+  ) : null;
 
   return (
     <div style={{ height: "100vh", display: "flex", flexDirection: "column" }}>
@@ -352,117 +557,182 @@ export function SiteEditor({
         leading={
           <TextButton onClick={onBack}>← Sites</TextButton>
         }
-        title={<strong>{site.name}</strong>}
+        title={
+          <span style={{ display: "flex", alignItems: "baseline", gap: "0.4rem" }}>
+            <strong>{site.name}</strong>
+            <span className="pf-supporting-text" style={{ margin: 0 }}>
+              — {page.title}
+            </span>
+          </span>
+        }
         actions={
           <>
-            <OutlinedButton onClick={() => setThemeEditorOpen(true)}>Theme</OutlinedButton>
-            <OutlinedButton onClick={() => setDomainsPanelOpen(true)}>Domains</OutlinedButton>
-            <OutlinedButton onClick={() => setBlogPanelOpen(true)}>Blog</OutlinedButton>
-            <OutlinedButton onClick={() => setProductsPanelOpen(true)}>Products</OutlinedButton>
-            <OutlinedButton onClick={() => setOrdersPanelOpen(true)}>Orders</OutlinedButton>
-            <OutlinedButton onClick={() => setSubmissionsPanelOpen(true)}>Submissions</OutlinedButton>
-            {/* ADR-0014 / KAN-1129: local UI state only until Save — switching
-                to "free" (or back to "flow") never touches the document until
-                handleSave runs applyFreePositions over whatever this is set
-                to at that moment. */}
-            <SelectField
-              label="Layout"
-              id="layout-mode"
-              value={layoutMode}
-              onChange={(value) => setLayoutMode(value as LayoutMode)}
-            >
-              <option value="flow">Flow</option>
-              <option value="free">Free (canvas)</option>
-            </SelectField>
-            <OutlinedButton onClick={handleSave} disabled={status === "saving"}>
-              {status === "saving" ? "Saving…" : "Save"}
-            </OutlinedButton>
-            <FilledButton onClick={handlePublish} disabled={status === "publishing"}>
-              {status === "publishing" ? "Publishing…" : "Publish"}
-            </FilledButton>
-            {status === "saved" ? <StatusBadge tone="positive">Saved</StatusBadge> : null}
-            {status === "published" ? <StatusBadge tone="positive">Live</StatusBadge> : null}
+            {/* Audit H1: the 10 nav pills used to be one flat, equally-weighted
+                row with no icons and no grouping — the grouping below (a
+                border between clusters, ui/tokens.css's `.pf-nav-group`) is
+                purely visual; `role="group"` + `aria-label` gives the same
+                clusters a real accessible structure, not just a look. */}
+            <div className="pf-nav-group" role="group" aria-label="Content tools">
+              <span className="pf-nav-group-label" aria-hidden="true">
+                Content
+              </span>
+              <NavButton icon={<PagesIcon />} active={pagesPanelOpen} onClick={() => openPanel(setPagesPanelOpen)}>
+                Pages
+              </NavButton>
+              <NavButton icon={<ThemeIcon />} active={themeEditorOpen} onClick={() => openPanel(setThemeEditorOpen)}>
+                Theme
+              </NavButton>
+              <NavButton icon={<BlogIcon />} active={blogPanelOpen} onClick={() => openPanel(setBlogPanelOpen)}>
+                Blog
+              </NavButton>
+            </div>
+            <div className="pf-nav-group" role="group" aria-label="Commerce tools">
+              <span className="pf-nav-group-label" aria-hidden="true">
+                Commerce
+              </span>
+              <NavButton icon={<ProductsIcon />} active={productsPanelOpen} onClick={() => openPanel(setProductsPanelOpen)}>
+                Products
+              </NavButton>
+              <NavButton icon={<OrdersIcon />} active={ordersPanelOpen} onClick={() => openPanel(setOrdersPanelOpen)}>
+                Orders
+              </NavButton>
+              <NavButton icon={<PaymentsIcon />} active={paymentsPanelOpen} onClick={() => openPanel(setPaymentsPanelOpen)}>
+                Payments
+              </NavButton>
+              <NavButton icon={<BillingIcon />} active={billingPanelOpen} onClick={() => openPanel(setBillingPanelOpen)}>
+                Billing
+              </NavButton>
+            </div>
+            <div className="pf-nav-group" role="group" aria-label="Engagement tools">
+              <span className="pf-nav-group-label" aria-hidden="true">
+                Engagement
+              </span>
+              <NavButton icon={<SubmissionsIcon />} active={submissionsPanelOpen} onClick={() => openPanel(setSubmissionsPanelOpen)}>
+                Submissions
+              </NavButton>
+              <NavButton icon={<BookingsIcon />} active={bookingsPanelOpen} onClick={() => openPanel(setBookingsPanelOpen)}>
+                Bookings
+              </NavButton>
+              <NavButton icon={<DomainsIcon />} active={domainsPanelOpen} onClick={() => openPanel(setDomainsPanelOpen)}>
+                Domains
+              </NavButton>
+            </div>
+            <div className="pf-nav-group">
+              {/* ADR-0014 / KAN-1129: local UI state only until Save — switching
+                  to "free" (or back to "flow") never touches the document until
+                  handleSave runs applyFreePositions over whatever this is set
+                  to at that moment. */}
+              <SelectField
+                label="Layout"
+                id="layout-mode"
+                value={layoutMode}
+                onChange={(value) => setLayoutMode(value as LayoutMode)}
+              >
+                <option value="flow">Flow</option>
+                <option value="free">Free (canvas)</option>
+              </SelectField>
+              <OutlinedButton onClick={handleSave} disabled={status === "saving"}>
+                {status === "saving" ? "Saving…" : "Save"}
+              </OutlinedButton>
+              <FilledButton onClick={handlePublish} disabled={status === "publishing"}>
+                {status === "publishing" ? "Publishing…" : "Publish"}
+              </FilledButton>
+              {status === "saved" ? <StatusBadge tone="positive">Saved</StatusBadge> : null}
+              {status === "published" ? <StatusBadge tone="positive">Live</StatusBadge> : null}
+              <AccountMenu onLoggedOut={onLoggedOut} />
+            </div>
           </>
         }
       />
       {showFirstRunBanner ? (
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "0.75rem",
-            padding: "0.5rem 1rem",
-            background: "var(--md-sys-color-tertiary-container)",
-            color: "var(--md-sys-color-on-tertiary-container)",
-            borderBottom: "1px solid var(--md-sys-color-outline-variant)",
-            fontFamily: "var(--md-ref-typeface-plain)",
-            fontSize: "var(--md-sys-typescale-body-medium-size)",
-          }}
-        >
-          <span style={{ flex: 1 }}>
-            👋 Try editing the heading below, then hit <strong>Publish</strong> to make your site live.
-          </span>
-          <IconButton aria-label="Dismiss" onClick={() => setShowFirstRunBanner(false)}>
-            ✕
-          </IconButton>
-        </div>
+        <FirstRunChecklist
+          progress={checklistProgress(initialPuckData as never, checklistData, status === "published")}
+          onDismiss={() => setShowFirstRunBanner(false)}
+        />
       ) : null}
       <UnknownBlockList blocks={unknownBlocks} />
-      <div ref={puckCanvasRef} className="pf-puck-canvas" style={{ flex: 1, minHeight: 0 }}>
-        <FreeCanvasContext.Provider value={{ layoutMode, positions, onRectChange: handleRectChange, idBridge }}>
-          <Puck
-            key={page.id}
-            config={config}
-            data={initialPuckData}
-            overrides={{
-              preview: FreeCanvasPreview,
-              // KAN-1205: Puck ships its own header chrome — dark-leaning,
-              // styled from its own CSS namespace, unrelated to this app's
-              // --md-sys-color-* tokens (ui/tokens.css) — plus a built-in
-              // "Publish" button that isn't wired to handlePublish above.
-              // Suppressing it entirely leaves pre-fab's own TopAppBar (and
-              // its working FilledButton onClick={handlePublish}) as the
-              // only chrome above the canvas.
-              header: () => <></>,
-              // KAN-1207 / docs/adr/0017: the only per-row extension point
-              // Puck's ComponentConfig/Overrides expose — it wraps Puck's
-              // own default inner content (name label + drag-grip icon,
-              // `children` here), it doesn't replace the outer row element
-              // (padding/hover background/shape — that's handled by the
-              // `--puck-drawer-item-*` custom-property overrides + the
-              // `.pf-puck-canvas` rules in ui/tokens.css instead). Adds a
-              // per-block-type glyph and a hover-revealed live preview of
-              // the actual block component at its default props —
-              // `DrawerItemContent` (module scope, above) owns the "is this
-              // row hovered" state itself, so the preview only ever mounts
-              // for the row actually under the pointer, not all 44 at once.
-              drawerItem: ({ children, name }) => (
-                <DrawerItemContent name={name} previewStyle={previewStyle}>
-                  {children}
-                </DrawerItemContent>
-              ),
-            }}
-            onChange={(data) => {
-              latestPuckData.current = data;
-            }}
-          />
-        </FreeCanvasContext.Provider>
+      {/* Audit H4: `dockedPanel` (computed above) sits beside the canvas as
+          a plain flex sibling now, not a `position: fixed` overlay on top
+          of it — `minWidth: 0` on the canvas child is the same fix C3
+          already applied to the TopAppBar's own actions row (ui/tokens.css)
+          for the same reason: without it, a flex item's default min-width
+          is its own content's min-content width, which can force this row
+          wider than the viewport instead of letting the canvas shrink to
+          make room for the docked panel. */}
+      <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
+        <div ref={puckCanvasRef} className="pf-puck-canvas" style={{ flex: 1, minHeight: 0, minWidth: 0 }}>
+          <FreeCanvasContext.Provider value={{ layoutMode, positions, onRectChange: handleRectChange, idBridge }}>
+            <Puck
+              key={page.id}
+              config={config}
+              data={initialPuckData}
+              overrides={{
+                preview: FreeCanvasPreview,
+                // KAN-1205: Puck ships its own header chrome — dark-leaning,
+                // styled from its own CSS namespace, unrelated to this app's
+                // --md-sys-color-* tokens (ui/tokens.css) — plus a built-in
+                // "Publish" button that isn't wired to handlePublish above.
+                // Suppressing it entirely leaves pre-fab's own TopAppBar (and
+                // its working FilledButton onClick={handlePublish}) as the
+                // only chrome above the canvas.
+                header: () => <></>,
+                // PRE-81: ready-made sections sit above Puck's own block list.
+                drawer: ({ children }) => (
+                  <>
+                    <SectionPicker />
+                    {children}
+                  </>
+                ),
+                // KAN-1207 / docs/adr/0017: the only per-row extension point
+                // Puck's ComponentConfig/Overrides expose — it wraps Puck's
+                // own default inner content (name label + drag-grip icon,
+                // `children` here), it doesn't replace the outer row element
+                // (padding/hover background/shape — that's handled by the
+                // `--puck-drawer-item-*` custom-property overrides + the
+                // `.pf-puck-canvas` rules in ui/tokens.css instead). Adds a
+                // per-block-type glyph and a hover-revealed live preview of
+                // the actual block component at its default props —
+                // `DrawerItemContent` (module scope, above) owns the "is this
+                // row hovered" state itself, so the preview only ever mounts
+                // for the row actually under the pointer, not all 44 at once.
+                drawerItem: ({ children, name }) => (
+                  <DrawerItemContent name={name} previewStyle={previewStyle}>
+                    {children}
+                  </DrawerItemContent>
+                ),
+              }}
+              onChange={(data) => {
+                latestPuckData.current = data;
+                if (showFirstRunBanner) setChecklistData(data as never);
+              }}
+            />
+          </FreeCanvasContext.Provider>
+        </div>
+        {dockedPanel}
       </div>
-      {themeEditorOpen ? (
-        <ThemeEditor tokens={theme.tokens} onSave={handleSaveTheme} onClose={() => setThemeEditorOpen(false)} />
-      ) : null}
-      {domainsPanelOpen ? <DomainsPanel siteId={siteId} onClose={() => setDomainsPanelOpen(false)} /> : null}
-      {blogPanelOpen ? <BlogPanel siteId={siteId} onClose={() => setBlogPanelOpen(false)} /> : null}
-      {productsPanelOpen ? <ProductsPanel siteId={siteId} onClose={() => setProductsPanelOpen(false)} /> : null}
-      {ordersPanelOpen ? <OrdersPanel siteId={siteId} onClose={() => setOrdersPanelOpen(false)} /> : null}
-      {submissionsPanelOpen ? <SubmissionsPanel siteId={siteId} page={page} onClose={() => setSubmissionsPanelOpen(false)} /> : null}
       <Dialog open={celebration !== null} onClose={() => setCelebration(null)} ariaLabel="Site published">
         <h2 className="pf-dialog-headline">🎉 Your site is live!</h2>
         <p className="pf-supporting-text">
+          {/* KAN-1253: this is the link to share — it works for anyone, no
+              login required. (Locally, <slug>.prefab.local won't resolve
+              without a hosts entry or a spoofed Host header — see
+              gotoLiveSite in e2e/tests/helpers.ts — that's a known dev-only
+              DNS gap, not a bug in the link itself.) */}
           {celebration ? (
-            <a href={celebration.liveUrl} target="_blank" rel="noreferrer">
-              {celebration.liveUrl}
+            <a href={celebration.publicUrl} target="_blank" rel="noreferrer">
+              {celebration.publicUrl}
             </a>
+          ) : null}
+        </p>
+        <p className="pf-supporting-text">
+          {celebration ? (
+            <>
+              Previewing as you?{" "}
+              <a href={celebration.previewUrl} target="_blank" rel="noreferrer">
+                Open the owner preview
+              </a>{" "}
+              (requires your login — don't share this one).
+            </>
           ) : null}
         </p>
         <div className="pf-dialog-actions">

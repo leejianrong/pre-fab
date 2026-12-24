@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
 import { newUlid } from "@prefab/schema";
 import { exportBundle } from "@prefab/commands";
-import { API_URL, authenticatedContext, gotoLiveSite, newCheckoutDir } from "./helpers.js";
+import { API_URL, authenticatedContext, gotoLiveSite, loginInBrowser, newCheckoutDir, openSiteByName } from "./helpers.js";
 
 const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SELF_HOST_DIR = path.join(repoRoot, "apps", "self-host");
@@ -178,11 +178,28 @@ test("cancelling releases the slot and updates the external calendar", async () 
 });
 
 // SLICES.md Slice 9 e2e: "A booking spanning a DST transition shows the
-// correct local time to both parties." 2026-11-01 is the US fall-back
-// Sunday (America/New_York) — by 9am local the zone has already resolved
+// correct local time to both parties." The first Sunday of November is the
+// US fall-back day (America/New_York) — by 9am local the zone has already resolved
 // to standard time, so the correct UTC instant is 14:00Z, one hour later
 // than the same wall-clock time would be the week before the transition.
+/**
+ * The next US fall-back day (first Sunday of November) at least two days from
+ * now. This was a hardcoded 2026-11-01, which silently turned into a "slot in
+ * the past" 409 once today passed it — the same time-bomb class as PRE-42.
+ */
+function nextFallBack(now = new Date()): { year: number; day: number } {
+  for (let year = now.getUTCFullYear(); ; year++) {
+    const firstOfNov = new Date(Date.UTC(year, 10, 1));
+    const day = 1 + ((7 - firstOfNov.getUTCDay()) % 7);
+    // 14:00Z is the 9am-EST slot; require it to be comfortably in the future.
+    if (Date.UTC(year, 10, day, 14) > now.getTime() + 2 * 24 * 60 * 60 * 1000) return { year, day };
+  }
+}
+
 test("a booking spanning a DST transition shows the correct local time to both parties", async () => {
+  const { year, day } = nextFallBack();
+  const transitionDay = `${year}-11-${String(day).padStart(2, "0")}`;
+  const startsAt = `${transitionDay}T14:00:00.000Z`;
   const { ctx, site } = await authenticatedContext("bookings-dst");
   const widgetId = newUlid();
 
@@ -195,25 +212,125 @@ test("a booking spanning a DST transition shows the correct local time to both p
   await setUtcAvailability(ctx, site.site.id, {
     timezone: "America/New_York",
     weeklyWindows: [{ dayOfWeek: 0, startMinute: 9 * 60, endMinute: 11 * 60 }],
-    maxHorizonDays: 180,
+    maxHorizonDays: 730,
   });
   await ctx.api.publish(site.site.id);
 
   const create = await fetch(`${API_URL}/v1/runtime/booking-widgets/${widgetId}/bookings`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ startsAt: "2026-11-01T14:00:00.000Z", visitorName: "DST Visitor", visitorEmail: "dst@example.com", visitorTimezone: "America/New_York" }),
+    body: JSON.stringify({ startsAt, visitorName: "DST Visitor", visitorEmail: "dst@example.com", visitorTimezone: "America/New_York" }),
   });
   expect(create.status).toBe(201);
   const body = (await create.json()) as { startsAt: string };
   // 9am America/New_York on the transition Sunday is 14:00 UTC (EST,
   // already past the 2am->1am fall-back) — not 13:00Z, which is what the
   // week-before's EDT offset would have produced for the same wall clock.
-  expect(body.startsAt).toBe("2026-11-01T14:00:00.000Z");
+  expect(body.startsAt).toBe(startsAt);
 
   const emails = (await (await fetch(`${API_URL}/v1/dev/emails?to=${encodeURIComponent("dst@example.com")}`)).json()) as Array<{ text: string }>;
   const confirmation = emails.find((e) => e.text.includes("You're booked"));
-  expect(confirmation?.text).toContain("2026-11-01T14:00:00.000Z");
+  // KAN-1259: the email shows a human-readable local time (via
+  // formatZonedDateTime, packages/runtime/src/timezone.ts), not the raw UTC
+  // instant asserted above via the JSON response's own `startsAt`. Same
+  // 14:00Z instant, converted to America/New_York's *post*-fall-back
+  // offset (EST, UTC-5) since 14:00Z on the transition day is already past the
+  // 06:00Z transition — 9:00 AM, not 10:00 AM (which the pre-transition EDT
+  // offset would have produced).
+  expect(confirmation?.text).toContain(`Nov ${day}, ${year}, 9:00 AM (America/New_York)`);
+  expect(confirmation?.text).not.toContain(startsAt);
+});
+
+/**
+ * KAN-1257: the editor had zero UI for any of the above — availability was
+ * only ever settable via the CLI's raw-JSON `availability set` (or the API/
+ * MCP surfaces directly), and bookings only ever visible via `booking list`.
+ * Exercises the new "Bookings" toolbar button + SideSheet
+ * (apps/editor/src/BookingsPanel.tsx) end to end through the browser: an
+ * owner setting a weekly window from the panel's own form (no JSON, no
+ * CLI), a booking made against that exact window showing up once the panel
+ * is reopened (same "no polling, a fresh open re-fetches" contract
+ * PaymentsPanel/SubmissionsPanel already establish), and canceling it from
+ * the panel via the existing `booking.cancel` mutation.
+ *
+ * The booking itself is created via the same unauthenticated runtime
+ * endpoint the published Booking widget's own slot picker calls (like the
+ * "double-booking"/"cancelling" tests above) rather than clicked through
+ * the widget's date-chip UI — that click-through path is already covered by
+ * this file's first test; this one's target is the editor panel, not the
+ * published widget.
+ */
+test.describe("editor UI: Bookings panel (KAN-1257)", () => {
+  test("set availability and view/cancel a booking from the panel", async ({ page }) => {
+    const { ctx, site } = await authenticatedContext("bookings-ui");
+    const widgetId = newUlid();
+
+    await ctx.api.writePage(site.site.id, site.page.id, {
+      title: site.page.title,
+      slug: site.page.slug,
+      blocks: [bookingBlock(widgetId)],
+      expectedVersion: site.page.version,
+    });
+
+    await loginInBrowser(page);
+    await openSiteByName(page, site.site.name);
+
+    const header = page.locator("header").first();
+    await header.getByRole("button", { name: /^bookings$/i }).click();
+    const panel = page.getByRole("complementary", { name: /^bookings$/i });
+    await expect(panel).toBeVisible();
+
+    // No availability configured yet — set a Monday 9-5 UTC window from the
+    // panel's own form.
+    await panel.getByLabel(/^timezone$/i).fill("UTC");
+    await panel.locator("#availability-start-1").fill("09:00");
+    await panel.locator("#availability-end-1").fill("17:00");
+
+    // Audit H5: the day-grouping <fieldset>/<legend> used to make Chromium
+    // auto-place both TimeFields into the legend's own narrow day-label
+    // column instead of the two wider columns meant for them — Start's box
+    // (96px) was too narrow for a native time input's own min-content width,
+    // so it visibly overflowed into End's box. Explicit grid placement
+    // (BookingsPanel.tsx) fixed it; pin Start ending strictly before End
+    // begins so a regression shows up as a failing assertion, not just a
+    // screenshot someone has to notice.
+    const startBox = await panel.locator("#availability-start-1").boundingBox();
+    const endBox = await panel.locator("#availability-end-1").boundingBox();
+    expect(startBox && endBox && startBox.x + startBox.width).toBeLessThan(endBox!.x);
+
+    await panel.getByRole("button", { name: /^save availability$/i }).click();
+    await expect(panel.getByText(/^saved$/i)).toBeVisible({ timeout: 10_000 });
+
+    const rule = await ctx.api.getAvailability(site.site.id);
+    expect(rule?.timezone).toBe("UTC");
+    expect(rule?.weeklyWindows).toEqual([{ dayOfWeek: 1, startMinute: 9 * 60, endMinute: 17 * 60 }]);
+
+    await ctx.api.publish(site.site.id);
+    const monday = futureMonday(2);
+    const create = await fetch(`${API_URL}/v1/runtime/booking-widgets/${widgetId}/bookings`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ startsAt: `${monday}T09:00:00.000Z`, visitorName: "Panel Visitor", visitorEmail: "panel@example.com", visitorTimezone: "UTC" }),
+    });
+    expect(create.status).toBe(201);
+
+    // This panel doesn't poll — reopening is what re-fetches.
+    await page.getByRole("button", { name: /close bookings panel/i }).click();
+    await header.getByRole("button", { name: /^bookings$/i }).click();
+    const reopened = page.getByRole("complementary", { name: /^bookings$/i });
+    await expect(reopened.getByText("Panel Visitor")).toBeVisible({ timeout: 10_000 });
+    await expect(reopened.getByText("panel@example.com")).toBeVisible();
+    // Exact, case-sensitive text — the status filter's own <option> reads
+    // "Confirmed"/"Canceled" (StatusBadge renders lowercase), so a
+    // case-insensitive match is ambiguous between the two.
+    await expect(reopened.getByText("confirmed", { exact: true })).toBeVisible();
+
+    await reopened.getByRole("button", { name: /cancel booking/i }).click();
+    await expect(reopened.getByText("canceled", { exact: true })).toBeVisible({ timeout: 10_000 });
+
+    const bookings = await ctx.api.listBookings(site.site.id);
+    expect(bookings.bookings[0]?.status).toBe("canceled");
+  });
 });
 
 async function waitForHealth(url: string, timeoutMs: number): Promise<void> {

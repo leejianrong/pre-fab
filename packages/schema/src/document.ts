@@ -16,6 +16,29 @@ export const DOCUMENT_SCHEMA_VERSION = 2;
 export const LayoutModeSchema = z.enum(["flow", "free"]);
 export type LayoutMode = z.infer<typeof LayoutModeSchema>;
 
+/**
+ * PRE-82: per-page search and social-share settings. Every field is optional
+ * and an absent `seo` means "nothing set", so a document that predates it
+ * parses unchanged (no envelope version bump). Plain strings only: no
+ * secrets, no visitor data (invariant 5).
+ */
+export const PageSeoSchema = z
+  .object({
+    /** Overrides the browser/search title; falls back to "<page title> · <site name>". */
+    title: z.string().max(70).optional(),
+    description: z.string().max(320).optional(),
+    /** Absolute http(s) URL, or a site-relative path starting with "/". */
+    shareImage: z
+      .string()
+      .max(2048)
+      .regex(/^(https?:\/\/|\/(?!\/))/, "must be an http(s) URL or a path starting with /")
+      .optional(),
+    /** Ask search engines not to index this page. */
+    noindex: z.boolean().optional(),
+  })
+  .strict();
+export type PageSeo = z.infer<typeof PageSeoSchema>;
+
 export const PageDocumentSchema = z.object({
   id: UlidSchema,
   siteId: UlidSchema,
@@ -34,6 +57,7 @@ export const PageDocumentSchema = z.object({
    * than relying on this default firing implicitly during `.parse`.
    */
   layoutMode: LayoutModeSchema.default("flow"),
+  seo: PageSeoSchema.optional(),
   blocks: z.array(BlockNodeSchema),
 });
 
