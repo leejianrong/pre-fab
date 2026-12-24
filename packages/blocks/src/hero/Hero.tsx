@@ -58,6 +58,9 @@ export function Hero(props: HeroProps & BlockRenderProps) {
             src={backgroundImage}
             alt=""
             aria-hidden="true"
+            // PRE-88: this image is the page's largest paint; tell the browser so.
+            fetchPriority="high"
+            decoding="async"
             style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", zIndex: 0 }}
           />
           <div style={{ position: "absolute", inset: 0, background: cssVar("color", "accent"), opacity: 0.55, zIndex: 0 }} />
