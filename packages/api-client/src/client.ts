@@ -430,6 +430,14 @@ export class ApiClient {
     return this.requestText("GET", `/v1/sites/${siteId}/forms/${formId}/submissions/export?format=csv`);
   }
 
+  exportContactsCsv(siteId: string): Promise<string> {
+    return this.requestText("GET", `/v1/sites/${siteId}/contacts/export?format=csv`);
+  }
+
+  exportContactsJson(siteId: string): Promise<Array<{ email: string; firstSeenAt: string; forms: string[] }>> {
+    return this.request("GET", `/v1/sites/${siteId}/contacts/export?format=json`);
+  }
+
   exportSubmissionsJson(siteId: string, formId: string): Promise<Array<{ id: string; createdAt: string; notifyStatus: string; values: Record<string, unknown> }>> {
     return this.request("GET", `/v1/sites/${siteId}/forms/${formId}/submissions/export?format=json`);
   }
