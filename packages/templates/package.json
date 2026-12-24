@@ -14,11 +14,11 @@
   },
   "dependencies": {
     "@prefab/schema": "workspace:*",
-    "zod": "4.4.3"
+    "zod": "4.5.4"
   },
   "devDependencies": {
     "@prefab/blocks": "workspace:*",
-    "tsx": "4.19.2",
+    "tsx": "4.23.12",
     "typescript": "5.7.3",
     "vitest": "3.0.4"
   }
