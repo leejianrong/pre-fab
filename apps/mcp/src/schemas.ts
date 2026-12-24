@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BlockListSchema, FulfillmentTypeSchema, LayoutModeSchema, PostStatusSchema, ProductStatusSchema, ThemeTokensSchema } from "@prefab/schema";
+import { BlockListSchema, FulfillmentTypeSchema, LayoutModeSchema, PageSeoSchema, PostStatusSchema, ProductStatusSchema, ThemeTokensSchema } from "@prefab/schema";
 
 /**
  * MCP tool input shapes — one per command in @prefab/commands' registry.
@@ -42,6 +42,8 @@ export const schemas = {
     // this tool without ever hearing about free positioning behaves exactly
     // as before.
     layoutMode: LayoutModeSchema.optional(),
+    // PRE-82: omit to keep the stored value, {} to clear.
+    seo: PageSeoSchema.optional(),
     expectedVersion: z.number().int().nonnegative(),
   },
 

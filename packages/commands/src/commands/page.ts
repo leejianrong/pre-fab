@@ -30,6 +30,7 @@ export const pageWrite: Command<{ siteId: string; pageId: string } & WritePageIn
       slug: args.slug,
       blocks: args.blocks,
       layoutMode: args.layoutMode,
+      seo: args.seo,
       expectedVersion: args.expectedVersion,
     }),
 };

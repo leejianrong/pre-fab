@@ -1,5 +1,5 @@
 import type { PoolClient } from "pg";
-import type { BlockNode, BlockResponsive, FreePosition, LayoutMode, PageDocument } from "@prefab/schema";
+import type { BlockNode, BlockResponsive, FreePosition, LayoutMode, PageDocument, PageSeo } from "@prefab/schema";
 
 interface RawPageRow {
   id: string;
@@ -9,6 +9,7 @@ interface RawPageRow {
   schema_version: number;
   version: number;
   layout_mode: LayoutMode;
+  seo: PageSeo | null;
 }
 
 interface RawBlockRow {
@@ -58,6 +59,7 @@ export async function createPage(
     schemaVersion: row.schema_version,
     version: row.version,
     layoutMode: row.layout_mode,
+    ...(row.seo ? { seo: row.seo } : {}),
     blocks: [],
   };
 }
@@ -79,6 +81,7 @@ export async function getPageDocument(client: PoolClient, pageId: string): Promi
     schemaVersion: pageRow.schema_version,
     version: pageRow.version,
     layoutMode: pageRow.layout_mode,
+    ...(pageRow.seo ? { seo: pageRow.seo } : {}),
     blocks: blocksResult.rows.map(rowToBlockNode),
   };
 }
@@ -146,12 +149,21 @@ export async function writePageDocument(
      * passes the validated document's own `layoutMode` through explicitly.
      */
     layoutMode?: LayoutMode;
+    /**
+     * PRE-82. `undefined` keeps whatever is stored (so an older client that
+     * has never heard of `seo` can't wipe it by writing the page back);
+     * `{}` clears it; anything else replaces it.
+     */
+    seo?: PageSeo;
   },
 ): Promise<WritePageResult> {
   const layoutMode: LayoutMode = input.layoutMode ?? "flow";
   const before = await getPageDocument(client, input.pageId);
+  const seo: PageSeo | null =
+    input.seo === undefined ? (before?.seo ?? null) : Object.keys(input.seo).length === 0 ? null : input.seo;
   if (
     before &&
+    JSON.stringify(before.seo ?? null) === JSON.stringify(seo) &&
     before.title === input.title &&
     before.slug === input.slug &&
     before.layoutMode === layoutMode &&
@@ -161,9 +173,9 @@ export async function writePageDocument(
   }
 
   const updateResult = await client.query(
-    `UPDATE pages SET title = $1, slug = $2, layout_mode = $3, version = version + 1, updated_at = now()
+    `UPDATE pages SET title = $1, slug = $2, layout_mode = $3, seo = $7, version = version + 1, updated_at = now()
      WHERE id = $4 AND site_id = $5 AND version = $6`,
-    [input.title, input.slug, layoutMode, input.pageId, input.siteId, input.expectedVersion],
+    [input.title, input.slug, layoutMode, input.pageId, input.siteId, input.expectedVersion, seo ? JSON.stringify(seo) : null],
   );
 
   if (updateResult.rowCount === 0) {

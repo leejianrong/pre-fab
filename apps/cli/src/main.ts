@@ -225,7 +225,8 @@ page
   .description(
     "Replace a page's title, slug and blocks directly — blocksJson is a JSON-encoded BlockNode[] (R17/R18). `push` is the file-based equivalent.",
   )
-  .action((siteId, pageId, title, slug, blocksJson, expectedVersion) =>
+  .option("--seo <json>", 'JSON PageSeo ({"description","shareImage","title","noindex"}); "{}" clears, omitted keeps (PRE-82)')
+  .action((siteId, pageId, title, slug, blocksJson, expectedVersion, options: { seo?: string }) =>
     runCommand(globalOptions(), async () =>
       pageWrite.run(await resolveContext(), {
         siteId,
@@ -233,6 +234,7 @@ page
         title,
         slug,
         blocks: JSON.parse(blocksJson),
+        ...(options.seo !== undefined ? { seo: JSON.parse(options.seo) } : {}),
         expectedVersion: Number(expectedVersion),
       }),
     ),

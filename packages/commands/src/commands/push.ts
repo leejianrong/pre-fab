@@ -54,6 +54,8 @@ async function runPush(ctx: CommandContext, args: PushArgs): Promise<PushResult>
       // checked-out file round-trips (R8) instead of silently reverting to
       // "flow" on every push/import.
       layoutMode: page.layoutMode,
+      // PRE-82: a checked-out page's seo round-trips; absent leaves the stored value alone.
+      seo: page.seo,
       expectedVersion,
     });
     pushed.push(`pages/${page.slug}.json`);

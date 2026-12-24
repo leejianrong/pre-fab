@@ -1,3 +1,4 @@
+import { PageSeoSchema } from "../src/document.js";
 import { describe, expect, it } from "vitest";
 import { BlockRegistry } from "../src/registry.js";
 import { validatePageDocument } from "../src/validate.js";
@@ -192,5 +193,18 @@ describe("round-trip: export -> import -> export (R8) for a \"free\" page with p
 
     expect(result.ok).toBe(true);
     expect(result.document?.blocks[0]?.position?.md).toEqual({ x: 12, rotate: 0, opacity: 1 });
+  });
+});
+
+describe("PageSeoSchema (PRE-82)", () => {
+  it("accepts http(s) and site-relative share images, rejects other schemes and protocol-relative URLs", () => {
+    expect(PageSeoSchema.safeParse({ shareImage: "https://a.test/x.jpg" }).success).toBe(true);
+    expect(PageSeoSchema.safeParse({ shareImage: "/img/x.jpg" }).success).toBe(true);
+    expect(PageSeoSchema.safeParse({ shareImage: "javascript:alert(1)" }).success).toBe(false);
+    expect(PageSeoSchema.safeParse({ shareImage: "//evil.test/x.jpg" }).success).toBe(false);
+  });
+  it("rejects unknown fields and overlong text", () => {
+    expect(PageSeoSchema.safeParse({ keywords: "x" }).success).toBe(false);
+    expect(PageSeoSchema.safeParse({ description: "x".repeat(321) }).success).toBe(false);
   });
 });

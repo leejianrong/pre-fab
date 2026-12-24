@@ -226,6 +226,12 @@ const {
 } = Astro.props;
 const themeVars = themeRootStyle(resolveThemeTokens(theme.tokens));
 
+// PRE-82: per-page search/share settings. Astro escapes every attribute value
+// below, so nothing a customer types can break out of its tag. No template
+// literals here: this file is itself a template string.
+const seo = page.seo ?? {};
+const pageTitle = seo.title || page.title + " · " + site.name;
+
 // KAN-1204 (docs/design-audit-2026-09.md §1): the page-level horizontal
 // gutter + content max-width the audit found missing entirely — \`gutter\`
 // is a real spacing token (packages/schema's DEFAULT_THEME_TOKENS, same
@@ -247,7 +253,14 @@ const pageGutterStyle = {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{page.title} · {site.name}</title>
+    <title>{pageTitle}</title>
+    {seo.description ? <meta name="description" content={seo.description} /> : null}
+    {seo.noindex ? <meta name="robots" content="noindex" /> : null}
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={pageTitle} />
+    {seo.description ? <meta property="og:description" content={seo.description} /> : null}
+    {seo.shareImage ? <meta property="og:image" content={seo.shareImage} /> : null}
+    <meta name="twitter:card" content={seo.shareImage ? "summary_large_image" : "summary"} />
   </head>
   <body style={themeVars} data-pf-site={site.id} data-pf-page={page.id}>
     <ScrollRevealAssets anyRevealed={pageNeedsScrollRevealAssets(page.blocks)} />
