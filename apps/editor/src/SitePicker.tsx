@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import type { SiteSummary } from "@prefab/api-client";
+import type { SiteSummary, SiteUsage } from "@prefab/api-client";
 import { TemplateGallery } from "./TemplateGallery.js";
 import { OnboardingWizard } from "./OnboardingWizard.js";
 import { AccountMenu } from "./AccountMenu.js";
@@ -14,6 +14,9 @@ export function SitePicker({
   onLoggedOut: () => void;
 }) {
   const [sites, setSites] = useState<SiteSummary[] | null>(null);
+  // PRE-78: this month's activity per site, fetched best-effort after the list
+  // loads; a failed or slow fetch just leaves that site's line out.
+  const [usage, setUsage] = useState<Record<string, SiteUsage>>({});
   const [slug, setSlug] = useState("");
   const [name, setName] = useState("");
   const [pending, setPending] = useState(false);
@@ -24,7 +27,18 @@ export function SitePicker({
   const [wizardOpen, setWizardOpen] = useState(false);
 
   useEffect(() => {
-    api.listSites().then(setSites).catch((err) => setError(String(err)));
+    api
+      .listSites()
+      .then((list) => {
+        setSites(list);
+        for (const site of list) {
+          api
+            .getSiteUsage(site.id)
+            .then((u) => setUsage((prev) => ({ ...prev, [site.id]: u })))
+            .catch(() => undefined);
+        }
+      })
+      .catch((err) => setError(String(err)));
   }, []);
 
   async function createSite(event: React.FormEvent) {
@@ -88,6 +102,11 @@ export function SitePicker({
               <li key={site.id} style={{ display: "flex", gap: "0.5rem", alignItems: "stretch" }}>
                 <Card interactive onClick={() => onSiteSelected(site.id)} style={{ flex: 1 }}>
                   {site.name} <span style={{ color: "var(--md-sys-color-on-surface-variant)" }}>({site.slug})</span>
+                  {usage[site.id] ? (
+                    <div className="pf-supporting-text">
+                      This month: {usage[site.id]!.submissions.thisMonth} form submissions, {usage[site.id]!.bookings.thisMonth} bookings
+                    </div>
+                  ) : null}
                 </Card>
                 <OutlinedButton onClick={() => void duplicateSite(site)}>
                   Duplicate
