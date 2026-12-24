@@ -39,6 +39,9 @@ export function Gallery(props: GalleryProps & BlockRenderProps) {
           className="pf-gallery-img"
           src={image.src}
           alt={image.alt}
+          // PRE-88: a gallery sits below the hero, so it must not compete with it for bandwidth.
+          loading="lazy"
+          decoding="async"
           style={{
             width: "100%",
             height: "auto",

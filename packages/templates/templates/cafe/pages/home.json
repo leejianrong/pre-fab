@@ -38,7 +38,8 @@
         "subheading": "Open every day from 7am, on the corner of Elm and 5th.",
         "ctaLabel": "See the menu",
         "ctaHref": "#menu",
-        "background": "background"
+        "background": "background",
+        "backgroundImage": "https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=1200&q=60"
       },
       "responsive": {},
       "scrollReveal": true
