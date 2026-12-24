@@ -924,6 +924,60 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     });
   });
 
+  // ---- site.clone (PRE-78): duplicate a site's theme and pages (not its
+  // posts, products, domains, form settings or bookings: those are content
+  // and configuration that belong to the original). Same fork discipline as
+  // template use: every page and block gets a fresh ULID. ----
+  app.post<{ Params: { siteId: string } }>("/v1/sites/:siteId/clone", async (request) => {
+    const principal = await requirePrincipal(request);
+    if (principal.kind !== "session") throw forbidden("sites are cloned from a signed-in session, not an API token");
+    const { siteId: sourceId } = await authorizeSite(pool, principal, request.params.siteId, { minRole: "editor" });
+    const body = parseBody(CreateSiteFromTemplateBodySchema, request.body);
+
+    const source = await withTenantContext(pool, { siteId: sourceId }, async (client) => {
+      const theme = await getTheme(client, sourceId);
+      if (!theme) throw notFound("theme not found");
+      const refs = await listPagesForSite(client, sourceId);
+      const pages: PageDocument[] = [];
+      for (const ref of refs) {
+        const doc = await getPageDocument(client, ref.id);
+        if (doc) pages.push(doc);
+      }
+      return { theme, pages };
+    });
+
+    const siteId = newUlid();
+    return withTenantContext(pool, { accountId: principal.accountId, siteId }, async (client) => {
+      const site = await createSite(client, { id: siteId, slug: body.slug, name: body.name, ownerId: principal.accountId }).catch(
+        (error) => {
+          if (isUniqueViolation(error)) throw conflict(`the site slug "${body.slug}" is already taken`, { slug: body.slug });
+          throw error;
+        },
+      );
+      await addSiteMember(client, { siteId: site.id, accountId: principal.accountId, role: "owner" });
+      await createTheme(client, { id: newUlid(), siteId: site.id, tokens: source.theme.tokens });
+
+      const pages: PageDocument[] = [];
+      for (const sourcePage of source.pages) {
+        const created = await createPage(client, { id: newUlid(), siteId: site.id, slug: sourcePage.slug, title: sourcePage.title });
+        const rekeyed = rekeyPageForFork(sourcePage, { siteId: site.id, pageId: created.id });
+        const written = await writePageDocument(client, {
+          pageId: created.id,
+          siteId: site.id,
+          title: rekeyed.title,
+          slug: rekeyed.slug,
+          blocks: rekeyed.blocks,
+          layoutMode: rekeyed.layoutMode ?? "flow",
+          seo: rekeyed.seo,
+          expectedVersion: 0,
+        });
+        if (!written.ok) throw new Error("unreachable: brand-new page cannot already be at a later version");
+        pages.push(written.document);
+      }
+      return { site, pages, clonedFrom: sourceId };
+    });
+  });
+
   // ---- site.list / site.get ----
   app.get("/v1/sites", async (request) => {
     const principal = await requirePrincipal(request);

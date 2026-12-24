@@ -7,6 +7,16 @@ export const templateList: Command<Record<string, never>, TemplateSummary[]> = {
   run: (ctx) => ctx.api.listTemplates(),
 };
 
+export const siteClone: Command<
+  { siteId: string; slug: string; name: string },
+  { site: unknown; pages: unknown[]; clonedFrom: string }
+> = {
+  name: "site.clone",
+  mutation: "site.clone",
+  description: "Duplicate a site's theme and pages into a new site (fresh ids; posts, products, domains and form settings are not copied)",
+  run: (ctx, args) => ctx.api.cloneSite(args.siteId, { slug: args.slug, name: args.name }),
+};
+
 export const siteCreateFromTemplate: Command<
   { templateId: string; slug: string; name: string },
   CreateSiteFromTemplateResult

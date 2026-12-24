@@ -4,7 +4,7 @@ import { TemplateGallery } from "./TemplateGallery.js";
 import { OnboardingWizard } from "./OnboardingWizard.js";
 import { AccountMenu } from "./AccountMenu.js";
 import { api } from "./api.js";
-import { Card, FilledButton, TextField } from "./ui/index.js";
+import { Card, FilledButton, OutlinedButton, TextField } from "./ui/index.js";
 
 export function SitePicker({
   onSiteSelected,
@@ -41,6 +41,20 @@ export function SitePicker({
     }
   }
 
+  // PRE-78: duplicate a site (theme + pages, fresh ids) under a new name.
+  async function duplicateSite(site: SiteSummary) {
+    const copyName = window.prompt("Name for the copy", `${site.name} copy`)?.trim();
+    if (!copyName) return;
+    const copySlug = `${copyName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 55)}-${Math.random().toString(36).slice(2, 6)}`;
+    setError(null);
+    try {
+      const result = await api.cloneSite(site.id, { slug: copySlug, name: copyName });
+      setSites((prev) => [...(prev ?? []), result.site]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
   const accountBar = (
     <div style={{ display: "flex", justifyContent: "flex-end", padding: "0.75rem 1rem 0" }}>
       <AccountMenu onLoggedOut={onLoggedOut} />
@@ -71,10 +85,13 @@ export function SitePicker({
         ) : (
           <ul style={{ listStyle: "none", padding: 0, display: "grid", gap: "0.5rem" }}>
             {sites.map((site) => (
-              <li key={site.id}>
-                <Card interactive onClick={() => onSiteSelected(site.id)}>
+              <li key={site.id} style={{ display: "flex", gap: "0.5rem", alignItems: "stretch" }}>
+                <Card interactive onClick={() => onSiteSelected(site.id)} style={{ flex: 1 }}>
                   {site.name} <span style={{ color: "var(--md-sys-color-on-surface-variant)" }}>({site.slug})</span>
                 </Card>
+                <OutlinedButton onClick={() => void duplicateSite(site)}>
+                  Duplicate
+                </OutlinedButton>
               </li>
             ))}
           </ul>
