@@ -89,7 +89,7 @@ export function SitePicker({
                 <Card interactive onClick={() => onSiteSelected(site.id)} style={{ flex: 1 }}>
                   {site.name} <span style={{ color: "var(--md-sys-color-on-surface-variant)" }}>({site.slug})</span>
                 </Card>
-                <OutlinedButton aria-label={`Duplicate ${site.name}`} onClick={() => void duplicateSite(site)}>
+                <OutlinedButton title={`Duplicate ${site.name}`} onClick={() => void duplicateSite(site)}>
                   Duplicate
                 </OutlinedButton>
               </li>
