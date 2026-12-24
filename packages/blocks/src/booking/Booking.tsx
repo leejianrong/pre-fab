@@ -132,7 +132,6 @@ export function Booking(props: BookingProps & BookingExtraProps & BlockRenderPro
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runtimeApiUrl, blockId, timezone]);
 
   const grouped = useMemo(() => (timezone ? groupByLocalDate(slots, timezone) : new Map<string, Slot[]>()), [slots, timezone]);
