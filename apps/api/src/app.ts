@@ -61,6 +61,7 @@ import {
   getSiteUsage,
   listSubmissions,
   listAllSubmissionsForExport,
+  listContactsForSite,
   getSubmission,
   deleteSubmission,
   listWebhookDeliveries,
@@ -1498,6 +1499,26 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       return reply.send(toCsv(columns, rows));
     },
   );
+
+  // ---- contacts.export (PRE-77): consented newsletter sign-ups across the
+  // site's forms. A read, so no ADR-0003 mutation entry. ----
+  app.get<{ Params: { siteId: string } }>("/v1/sites/:siteId/contacts/export", async (request, reply) => {
+    const principal = await requirePrincipal(request);
+    const { siteId } = await authorizeSite(pool, principal, request.params.siteId, { minRole: "editor" });
+    const query = parseQuery(ExportSubmissionsQuerySchema, request.query);
+    const contacts = await withTenantContext(pool, { siteId }, (client) => listContactsForSite(client, siteId));
+    if (query.format === "json") {
+      return contacts.map((c) => ({ email: c.email, firstSeenAt: c.firstSeenAt, forms: c.forms }));
+    }
+    reply.type("text/csv; charset=utf-8");
+    reply.header("content-disposition", 'attachment; filename="contacts.csv"');
+    return reply.send(
+      toCsv(
+        ["email", "firstSeenAt", "forms"],
+        contacts.map((c) => ({ email: c.email, firstSeenAt: c.firstSeenAt.toISOString(), forms: c.forms.join("; ") })),
+      ),
+    );
+  });
 
   // ---- submission.delete: per-record deletion for PDPA/GDPR (SLICES.md) ----
   app.delete<{ Params: { siteId: string; formId: string; submissionId: string } }>(

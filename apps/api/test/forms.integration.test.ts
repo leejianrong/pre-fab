@@ -248,6 +248,34 @@ describe("the runtime API — form submission (Slice 6, ADR-0007/ADR-0010)", () 
     expect(jsonBody[0]?.values.name).toBe("Ada, Lovelace");
   });
 
+  it("contacts.export lists only consented email sign-ups, de-duplicated case-insensitively (PRE-77)", async () => {
+    const cookie = await seedAccountAndLogin(`forms-contacts-${newUlid()}@example.com`);
+    const { siteId, formId } = await createPublishedFormSite(cookie, {
+      ...formDefaultProps,
+      heading: "Newsletter",
+      fields: [
+        { type: "email", label: "Email", name: "email", required: true, options: "" },
+        { type: "checkbox", label: "Consent", name: "consent", required: true, options: "" },
+      ],
+    });
+    const submit = (values: Record<string, string>) =>
+      app.inject({ method: "POST", url: `/v1/runtime/forms/${formId}/submissions`, payload: { values } });
+    await submit({ email: "Ada@Example.com", consent: "true" });
+    await submit({ email: "ada@example.com", consent: "true" });
+    await submit({ email: "no-consent@example.com", consent: "" });
+
+    const json = await app.inject({ method: "GET", url: `/v1/sites/${siteId}/contacts/export?format=json`, headers: { cookie } });
+    expect(json.statusCode).toBe(200);
+    const rows = json.json() as Array<{ email: string; forms: string[] }>;
+    expect(rows.map((r) => r.email)).toEqual(["Ada@Example.com"]);
+    expect(rows[0]?.forms).toEqual(["Newsletter"]);
+
+    const csv = await app.inject({ method: "GET", url: `/v1/sites/${siteId}/contacts/export`, headers: { cookie } });
+    expect(csv.headers["content-type"]).toContain("text/csv");
+    expect(csv.body).toContain("Ada@Example.com");
+    expect(csv.body).not.toContain("no-consent");
+  });
+
   it("reports usage counts for the site (usage.get), scoped to the signed-in owner's site", async () => {
     const cookie = await seedAccountAndLogin(`forms-usage-${newUlid()}@example.com`);
     const { siteId, formId } = await createPublishedFormSite(cookie);
