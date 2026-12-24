@@ -864,6 +864,30 @@
         "x-prefab-surface": "control-plane"
       }
     },
+    "/v1/sites/{siteId}/clone": {
+      "post": {
+        "operationId": "post-sites-by-siteId-clone",
+        "tags": [
+          "sites"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "See the response shape in the CLI/MCP command of the same name."
+          }
+        },
+        "x-prefab-surface": "control-plane"
+      }
+    },
     "/v1/sites/{siteId}/domains": {
       "get": {
         "operationId": "get-sites-by-siteId-domains",

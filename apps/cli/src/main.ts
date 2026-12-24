@@ -65,6 +65,7 @@ import {
   push,
   siteCreate,
   siteCreateFromTemplate,
+  siteClone,
   siteGet,
   siteList,
   siteOutline,
@@ -184,6 +185,12 @@ domain
   .action((siteId, domainId) => runCommand(globalOptions(), async () => domainRemove.run(await resolveContext(), { siteId, domainId })));
 
 const site = program.command("site").description("Manage sites");
+site
+  .command("clone <siteId> <slug> <name>")
+  .description("Duplicate a site's theme and pages into a new site with fresh ids")
+  .action((siteId, slug, name) =>
+    runCommand(globalOptions(), async () => siteClone.run(await resolveContext(), { siteId, slug, name })),
+  );
 site
   .command("create <slug> <name>")
   .description("Create a new site, seeded with a default home page and Hero block")

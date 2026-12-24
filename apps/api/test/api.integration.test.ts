@@ -783,6 +783,41 @@ describe("host-based public routing (Slice 4, R1) — <slug>.<platformHost> and 
 
 // KAN-1272: `pages(site_id, slug)` is UNIQUE, and a violation used to
 // propagate raw to the generic error handler as an opaque 500.
+describe("site.clone (PRE-78)", () => {
+  it("duplicates theme and pages into a new site with fresh ids, and leaves the source untouched", async () => {
+    const { cookie } = await seedAccountAndLogin(`site-clone-${newUlid()}@example.com`);
+    const created = await app.inject({ method: "POST", url: "/v1/sites", headers: { cookie }, payload: { slug: `clone-src-${newUlid()}`, name: "Source" } });
+    const { site, page } = created.json() as CreatedSite;
+    const blockId = newUlid();
+    const write = await app.inject({
+      method: "PUT",
+      url: `/v1/sites/${site.id}/pages/${page.id}`,
+      headers: { cookie },
+      payload: {
+        title: "Home",
+        slug: "home",
+        expectedVersion: page.version,
+        seo: { description: "Source page" },
+        blocks: [{ id: blockId, type: "heading", parent: null, order: 1000, schemaVersion: 1, props: { text: "Hello", level: "h1", size: "display", align: "left" }, responsive: {} }],
+      },
+    });
+    expect(write.statusCode).toBe(200);
+
+    const clone = await app.inject({ method: "POST", url: `/v1/sites/${site.id}/clone`, headers: { cookie }, payload: { slug: `clone-dst-${newUlid()}`, name: "Copy" } });
+    expect(clone.statusCode).toBe(200);
+    const body = clone.json() as { site: { id: string; name: string }; pages: PageDocument[]; clonedFrom: string };
+    expect(body.clonedFrom).toBe(site.id);
+    expect(body.site.id).not.toBe(site.id);
+    const copied = body.pages.find((p) => p.slug === "home")!;
+    expect(copied.seo?.description).toBe("Source page");
+    expect(copied.blocks).toHaveLength(1);
+    expect(copied.blocks[0]!.id).not.toBe(blockId);
+
+    const dup = await app.inject({ method: "POST", url: `/v1/sites/${site.id}/clone`, headers: { cookie }, payload: { slug: (clone.json() as { site: { slug: string } }).site.slug, name: "Again" } });
+    expect(dup.statusCode).toBe(409);
+  });
+});
+
 describe("page.write seo (PRE-82)", () => {
   it("stores seo, keeps it when a later write omits it, clears it with {}, and rejects a bad share image", async () => {
     const { cookie } = await seedAccountAndLogin(`page-seo-${newUlid()}@example.com`);

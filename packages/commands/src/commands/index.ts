@@ -2,7 +2,7 @@ import { defineRegistry } from "../registry.js";
 import { devLogin } from "./login.js";
 import { accountSignup, accountVerifyEmail } from "./account.js";
 import { siteCreate, siteGet, siteList } from "./site.js";
-import { templateList, siteCreateFromTemplate } from "./template.js";
+import { templateList, siteCreateFromTemplate, siteClone } from "./template.js";
 import { domainAdd, domainList, domainVerify, domainRemove } from "./domain.js";
 import { themeGet, themeSet } from "./theme.js";
 import { pageCreate, pageGet, pageList, pageWrite } from "./page.js";
@@ -44,6 +44,7 @@ export const commandRegistry = defineRegistry([
   siteGet,
   templateList,
   siteCreateFromTemplate,
+  siteClone,
   domainAdd,
   domainList,
   domainVerify,
@@ -124,6 +125,7 @@ export {
   siteGet,
   templateList,
   siteCreateFromTemplate,
+  siteClone,
   domainAdd,
   domainList,
   domainVerify,

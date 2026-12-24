@@ -272,6 +272,10 @@ export class ApiClient {
     return this.request("POST", `/v1/templates/${templateId}/use`, input);
   }
 
+  cloneSite(siteId: string, input: { slug: string; name: string }): Promise<{ site: SiteSummary; pages: PageDocument[]; clonedFrom: string }> {
+    return this.request("POST", `/v1/sites/${siteId}/clone`, input);
+  }
+
   // ---- domain.add / domain.list / domain.verify / domain.remove (Slice 4) ----
   addDomain(siteId: string, hostname: string): Promise<DomainWithInstruction> {
     return this.request("POST", `/v1/sites/${siteId}/domains`, { hostname });

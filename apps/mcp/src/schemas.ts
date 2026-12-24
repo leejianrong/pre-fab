@@ -19,6 +19,7 @@ export const schemas = {
   "site.get": { siteId: z.string() },
 
   "template.list": {},
+  "site.clone": { siteId: z.string(), slug: z.string().min(1), name: z.string().min(1) },
   "site.createFromTemplate": { templateId: z.string().min(1), slug: z.string().min(1), name: z.string().min(1) },
 
   "domain.add": { siteId: z.string(), hostname: z.string().min(1) },
