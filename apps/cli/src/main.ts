@@ -75,6 +75,7 @@ import {
   submissionGet,
   submissionDelete,
   submissionExport,
+  contactsExport,
   submissionList,
   subscriptionGet,
   templateList,
@@ -526,6 +527,13 @@ submission
   .option("--format <format>", "csv or json", "csv")
   .action((siteId, formId, options: { format?: "csv" | "json" }) =>
     runCommand(globalOptions(), async () => submissionExport.run(await resolveContext(), { siteId, formId, format: options.format })),
+  );
+program
+  .command("contacts-export <siteId>")
+  .description("Export newsletter contacts (consented sign-ups across forms) — CSV by default")
+  .option("--format <format>", "csv or json", "csv")
+  .action((siteId, options: { format?: "csv" | "json" }) =>
+    runCommand(globalOptions(), async () => contactsExport.run(await resolveContext(), { siteId, format: options.format })),
   );
 submission
   .command("get <siteId> <formId> <submissionId>")

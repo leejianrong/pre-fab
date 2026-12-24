@@ -173,6 +173,28 @@ export const SECTION_PRESETS: SectionPreset[] = [
     ],
   },
   {
+    id: "newsletter",
+    name: "Newsletter signup",
+    description: "A heading and an email box with a consent tick. Sign-ups are collected like any form and exported with contacts.export.",
+    category: "support",
+    blocks: [
+      { type: "heading", props: { text: "Stay in the loop", level: "h2", size: "heading", align: "left" } },
+      {
+        type: "form",
+        props: {
+          heading: "Get updates by email",
+          fields: [
+            { type: "email", label: "Email", name: "email", required: true, options: "" },
+            { type: "checkbox", label: "I agree to receive occasional emails", name: "consent", required: true, options: "" },
+          ],
+          submitLabel: "Subscribe",
+          successMessage: "Thanks, you're on the list.",
+          turnstileEnabled: false,
+        },
+      },
+    ],
+  },
+  {
     id: "contact",
     name: "Contact details",
     description: "A heading, your contact details and a button to email you.",

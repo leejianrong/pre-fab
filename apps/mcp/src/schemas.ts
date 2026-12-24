@@ -142,6 +142,7 @@ export const schemas = {
   },
   "form.get": { siteId: z.string(), formId: z.string() },
   "submission.list": { siteId: z.string(), formId: z.string(), limit: z.number().int().optional(), offset: z.number().int().optional() },
+  "contacts.export": { siteId: z.string(), format: z.enum(["csv", "json"]).optional() },
   "submission.export": { siteId: z.string(), formId: z.string(), format: z.enum(["csv", "json"]).optional() },
   "submission.get": { siteId: z.string(), formId: z.string(), submissionId: z.string() },
   "submission.delete": { siteId: z.string(), formId: z.string(), submissionId: z.string() },

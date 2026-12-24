@@ -43,6 +43,16 @@ export const submissionExport: Command<{ siteId: string; formId: string; format?
   },
 };
 
+export const contactsExport: Command<{ siteId: string; format?: "csv" | "json" }, string> = {
+  name: "contacts.export",
+  description:
+    "Export the site's newsletter contacts (visitors who ticked a 'consent' checkbox on a form with an email field) as CSV or JSON (default CSV)",
+  run: async (ctx, args) => {
+    if (args.format === "json") return JSON.stringify(await ctx.api.exportContactsJson(args.siteId), null, 2);
+    return ctx.api.exportContactsCsv(args.siteId);
+  },
+};
+
 export const submissionGet: Command<{ siteId: string; formId: string; submissionId: string }, unknown> = {
   name: "submission.get",
   description: "Export one submission record as JSON — PDPA/GDPR per-record export",

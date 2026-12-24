@@ -9,7 +9,7 @@ import { pageCreate, pageGet, pageList, pageWrite } from "./page.js";
 import { postCreate, postGet, postList, postWrite } from "./post.js";
 import { productCreate, productGet, productList, productWrite } from "./product.js";
 import { orderList, orderGet, orderExport, orderMarkShipped } from "./order.js";
-import { formConfigure, formGet, submissionList, submissionExport, submissionGet, submissionDelete, webhookDeliveryList } from "./form.js";
+import { formConfigure, formGet, submissionList, submissionExport, contactsExport, submissionGet, submissionDelete, webhookDeliveryList } from "./form.js";
 import { eventSignupWidgetGet, eventSignupList, eventSignupExport, eventSignupDelete } from "./event-signup.js";
 import { assetUpload, assetList } from "./asset.js";
 import { tokenCreate } from "./token.js";
@@ -71,6 +71,7 @@ export const commandRegistry = defineRegistry([
   formGet,
   submissionList,
   submissionExport,
+  contactsExport,
   submissionGet,
   submissionDelete,
   webhookDeliveryList,
@@ -152,6 +153,7 @@ export {
   formGet,
   submissionList,
   submissionExport,
+  contactsExport,
   submissionGet,
   submissionDelete,
   webhookDeliveryList,
