@@ -395,6 +395,7 @@ export function SiteEditor({
         slug: updatedDoc.slug,
         blocks,
         layoutMode,
+        seo: updatedDoc.seo,
         expectedVersion: expectedVersionRef.current,
       });
       expectedVersionRef.current = saved.version;

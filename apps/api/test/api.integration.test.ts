@@ -783,6 +783,38 @@ describe("host-based public routing (Slice 4, R1) — <slug>.<platformHost> and 
 
 // KAN-1272: `pages(site_id, slug)` is UNIQUE, and a violation used to
 // propagate raw to the generic error handler as an opaque 500.
+describe("page.write seo (PRE-82)", () => {
+  it("stores seo, keeps it when a later write omits it, clears it with {}, and rejects a bad share image", async () => {
+    const { cookie } = await seedAccountAndLogin(`page-seo-${newUlid()}@example.com`);
+    const created = await app.inject({
+      method: "POST",
+      url: "/v1/sites",
+      headers: { cookie },
+      payload: { slug: `page-seo-${newUlid()}`, name: "Page seo" },
+    });
+    const { site, page } = created.json() as CreatedSite;
+    const url = `/v1/sites/${site.id}/pages/${page.id}`;
+    const write = (payload: Record<string, unknown>) => app.inject({ method: "PUT", url, headers: { cookie }, payload });
+
+    const set = await write({ title: "Home", slug: "home", blocks: [], expectedVersion: page.version, seo: { description: "Fresh bread", shareImage: "/img/share.jpg" } });
+    expect(set.statusCode).toBe(200);
+    const v1 = set.json() as { version: number; seo?: { description?: string } };
+    expect(v1.seo?.description).toBe("Fresh bread");
+
+    // An older client that never sends seo must not wipe it.
+    const keep = await write({ title: "Home 2", slug: "home", blocks: [], expectedVersion: v1.version });
+    expect((keep.json() as { seo?: { description?: string } }).seo?.description).toBe("Fresh bread");
+    const v2 = (keep.json() as { version: number }).version;
+
+    const bad = await write({ title: "Home 2", slug: "home", blocks: [], expectedVersion: v2, seo: { shareImage: "javascript:alert(1)" } });
+    expect(bad.statusCode).toBe(400);
+
+    const cleared = await write({ title: "Home 2", slug: "home", blocks: [], expectedVersion: v2, seo: {} });
+    expect(cleared.statusCode).toBe(200);
+    expect((cleared.json() as { seo?: unknown }).seo).toBeUndefined();
+  });
+});
+
 describe("page.create / page.write slug uniqueness (KAN-1272)", () => {
   it("rejects a duplicate page slug with a 409 naming the slug, not an opaque 500", async () => {
     const { cookie } = await seedAccountAndLogin(`page-slug-${newUlid()}@example.com`);

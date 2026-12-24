@@ -1,5 +1,5 @@
 import type { ComponentData, Data } from "@puckeditor/core";
-import { childrenOf, reorderChildren, type BlockNode, type PageDocument } from "@prefab/schema";
+import { childrenOf, reorderChildren, type BlockNode, type PageDocument, type PageSeo } from "@prefab/schema";
 import { PuckIdBridge } from "./id-bridge.js";
 
 /**
@@ -35,7 +35,17 @@ export function pageDocumentToPuckData(doc: PageDocument, knownTypes: Set<string
 
   return {
     puckData: {
-      root: { props: { title: doc.title } },
+      root: {
+        props: {
+          title: doc.title,
+          // PRE-82: page seo rides on Puck's root props so the editor's
+          // sidebar edits it with no extra state.
+          seoTitle: doc.seo?.title ?? "",
+          seoDescription: doc.seo?.description ?? "",
+          seoShareImage: doc.seo?.shareImage ?? "",
+          seoNoindex: doc.seo?.noindex === true,
+        },
+      } as Data["root"],
       content: known.map(blockToComponentData),
       zones: {},
     },
@@ -70,6 +80,7 @@ export function puckDataToPageDocument(
   return {
     ...base,
     title,
+    seo: rootPropsToSeo(data.root.props),
     blocks: [...reordered, ...unknownBlocks],
   };
 }
@@ -117,5 +128,19 @@ function componentDataToBlock(
     // that never had the field stays without it rather than gaining an
     // explicit `false`.
     ...(previous?.scrollReveal !== undefined ? { scrollReveal: previous.scrollReveal } : {}),
+  };
+}
+
+/** Blank fields are dropped; an all-blank result is `{}`, the explicit "clear" the write path understands. */
+export function rootPropsToSeo(props: Record<string, unknown> | undefined): PageSeo {
+  const text = (v: unknown): string | undefined => (typeof v === "string" && v.trim() !== "" ? v.trim() : undefined);
+  const title = text(props?.seoTitle);
+  const description = text(props?.seoDescription);
+  const shareImage = text(props?.seoShareImage);
+  return {
+    ...(title ? { title } : {}),
+    ...(description ? { description } : {}),
+    ...(shareImage ? { shareImage } : {}),
+    ...(props?.seoNoindex === true ? { noindex: true } : {}),
   };
 }

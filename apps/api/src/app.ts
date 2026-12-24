@@ -1014,6 +1014,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       schemaVersion: 1,
       version: body.expectedVersion,
       layoutMode: body.layoutMode,
+      ...(body.seo ? { seo: body.seo } : {}),
       blocks: body.blocks,
     };
 
@@ -1046,6 +1047,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
           slug: validated.document.slug,
           blocks: validated.document.blocks,
           layoutMode: validated.document.layoutMode,
+          seo: validated.document.seo,
           expectedVersion: body.expectedVersion,
         });
       } catch (error) {

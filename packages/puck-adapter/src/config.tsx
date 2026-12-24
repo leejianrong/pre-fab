@@ -310,6 +310,22 @@ export function createPuckConfig(tokens: ThemeTokens): Config {
   const resolvedTokens = resolveThemeTokens(tokens);
   return {
     root: {
+      // PRE-82: replaces Puck's default root fields (title only), so title is
+      // restated here alongside the page's search/share settings.
+      fields: {
+        title: { type: "text", label: "Page title" },
+        seoTitle: { type: "text", label: "Search title (optional)" },
+        seoDescription: { type: "textarea", label: "Search description" },
+        seoShareImage: { type: "text", label: "Share image URL" },
+        seoNoindex: {
+          type: "radio",
+          label: "Show in search engines",
+          options: [
+            { label: "Yes", value: false },
+            { label: "No (noindex)", value: true },
+          ],
+        },
+      },
       render: ({ children }: DefaultRootRenderProps) => (
         <div data-pf-theme-root="" style={themeRootStyle(resolvedTokens)}>
           {children}

@@ -4,6 +4,7 @@ import type {
   FieldDiff,
   FulfillmentType,
   LayoutMode,
+  PageSeo,
   PageDocument,
   PostDocument,
   PostStatus,
@@ -153,6 +154,8 @@ export interface WritePageInput {
   blocks: BlockNode[];
   /** ADR-0014 / KAN-1129. Omitted (or "flow") behaves exactly as before this field existed. */
   layoutMode?: LayoutMode;
+  /** PRE-82. Omitted keeps the stored value; `{}` clears it. */
+  seo?: PageSeo;
   expectedVersion: number;
 }
 

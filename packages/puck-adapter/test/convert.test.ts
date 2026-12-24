@@ -176,4 +176,15 @@ describe("pageDocumentToPuckData / puckDataToPageDocument", () => {
     expect(result.blocks[0]?.scrollReveal).toBeUndefined();
     expect("scrollReveal" in result.blocks[0]!).toBe(false);
   });
+
+  it("round-trips page seo through Puck's root props and clears it with {} when every field is blank (PRE-82)", () => {
+    const page = createEmptyPage({ id: newUlid(), siteId: newUlid(), slug: "home", title: "Home" });
+    page.seo = { description: "Fresh bread", noindex: true };
+    const { puckData } = pageDocumentToPuckData(page, KNOWN_TYPES);
+    expect(puckData.root.props).toMatchObject({ seoDescription: "Fresh bread", seoNoindex: true, seoTitle: "" });
+    expect(puckDataToPageDocument(puckData, page, [], new PuckIdBridge()).seo).toEqual({ description: "Fresh bread", noindex: true });
+
+    const blank = { ...puckData, root: { props: { title: "Home", seoDescription: "  ", seoNoindex: false } } } as Data;
+    expect(puckDataToPageDocument(blank, page, [], new PuckIdBridge()).seo).toEqual({});
+  });
 });

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BlockListSchema, FulfillmentTypeSchema, LayoutModeSchema, PostStatusSchema, ProductStatusSchema, ThemeTokensSchema } from "@prefab/schema";
+import { BlockListSchema, FulfillmentTypeSchema, LayoutModeSchema, PageSeoSchema, PostStatusSchema, ProductStatusSchema, ThemeTokensSchema } from "@prefab/schema";
 
 export const CreateSiteBodySchema = z.object({
   slug: z.string().min(1).max(64),
@@ -23,6 +23,8 @@ export const WritePageBodySchema = z.object({
   // positioning (an old CLI, a pushed pre-migration export) writes exactly
   // as it always has — never dropped silently, never forced into "free".
   layoutMode: LayoutModeSchema.default("flow"),
+  // PRE-82: omitted keeps the stored value; `{}` clears it.
+  seo: PageSeoSchema.optional(),
   expectedVersion: z.number().int().nonnegative(),
 });
 
