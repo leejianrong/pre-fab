@@ -1,6 +1,6 @@
 # ADR-0019: Site members — visitor identity for gated content
 
-- **Status**: **Proposed. Needs Jian's sign-off before any code or migration.**
+- **Status**: Accepted (Jian, 2026-12-25). Export tradeoff for gated content and the three new tables are approved.
 - **Date**: 2026-12-24
 - **Card**: PRE-75 (blocks PRE-76, the gated-content block)
 
