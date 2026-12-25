@@ -53,3 +53,42 @@ describe("page seo in the published head (PRE-82)", () => {
     expect(html).not.toContain("og:image");
   });
 });
+
+// PRE-74 / ADR-0020 stage A: locale comes from the slug prefix.
+async function publishPages(slugs: string[]): Promise<Record<string, string>> {
+  bundleStoreDir = await mkdtemp(path.join(tmpdir(), "pf-bundles-"));
+  const siteId = newUlid();
+  const pages: PageDocument[] = slugs.map((slug) => ({
+    id: newUlid(), siteId, slug, title: slug, schemaVersion: 1, version: 0, layoutMode: "flow", blocks: [],
+  }));
+  const result = await buildSiteBundle({
+    site: { id: siteId, slug: "i18n-demo", name: "I18n", ownerId: newUlid(), schemaVersion: 1, pages: pages.map((p) => ({ id: p.id, slug: p.slug })) },
+    theme: { id: newUlid(), siteId, schemaVersion: 1, tokens: DEFAULT_THEME_TOKENS },
+    pages,
+    bundleStoreDir,
+    baseUrl: "https://i18n.example.test",
+    runtimeApiUrl: "https://api.example.test",
+  });
+  const out: Record<string, string> = {};
+  out.home = await readFile(path.join(result.bundlePath, "index.html"), "utf8");
+  out.fr = await readFile(path.join(result.bundlePath, "fr", "about", "index.html"), "utf8");
+  out.about = await readFile(path.join(result.bundlePath, "about", "index.html"), "utf8");
+  return out;
+}
+
+describe("locale from slug prefix (PRE-74)", () => {
+  it("sets <html lang> from the prefix and links translations with hreflang", async () => {
+    const html = await publishPages(["home", "about", "fr/about"]);
+    expect(html.fr).toContain('<html lang="fr">');
+    expect(html.about).toContain('<html lang="en">');
+    expect(html.about).toContain('hreflang="fr" href="https://i18n.example.test/fr/about/"');
+    expect(html.about).toContain('hreflang="x-default" href="https://i18n.example.test/about/"');
+    expect(html.fr).toContain('hreflang="en" href="https://i18n.example.test/about/"');
+  });
+
+  it("emits no hreflang when a page has no translation", async () => {
+    const html = await publishPages(["home", "about", "fr/about"]);
+    expect(html.home).toContain('<html lang="en">');
+    expect(html.home).not.toContain("hreflang");
+  });
+});
