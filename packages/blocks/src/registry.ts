@@ -8,6 +8,8 @@ import { Button } from "./button/Button.js";
 import { buttonBlockDefinition, type ButtonProps } from "./button/schema.js";
 import { Embed } from "./embed/Embed.js";
 import { embedBlockDefinition, type EmbedProps } from "./embed/schema.js";
+import { LanguageSwitcher } from "./languageswitcher/LanguageSwitcher.js";
+import { languageSwitcherBlockDefinition } from "./languageswitcher/schema.js";
 import { Spacer } from "./spacer/Spacer.js";
 import { spacerBlockDefinition, type SpacerProps } from "./spacer/schema.js";
 import { RichText } from "./richtext/RichText.js";
@@ -78,6 +80,7 @@ const BLOCK_ENTRIES: BlockEntry[] = [
     Component: Embed,
     summary: (props: EmbedProps) => (props.html.trim() ? "embedded content" : "empty embed"),
   },
+  { definition: languageSwitcherBlockDefinition, Component: LanguageSwitcher, summary: () => "language switcher" },
   { definition: spacerBlockDefinition, Component: Spacer, summary: (props: SpacerProps) => `spacer (${props.height})` },
   {
     definition: richTextBlockDefinition,

@@ -309,7 +309,12 @@ const pageGutterStyle = {
         if (!Component) return null;
 
         let extraProps = {};
-        if (block.type === "postdetail" && detailPost) {
+        if (block.type === "languageswitcher") {
+          // PRE-74: the sibling pages of this one in each locale, derived from slugs above.
+          extraProps = {
+            alternates: alternates.map((a) => ({ locale: a.locale, href: localeHref("", a.p.slug), current: a.p.slug === page.slug })),
+          };
+        } else if (block.type === "postdetail" && detailPost) {
           extraProps = { post: detailPost };
         } else if (block.type === "postlist" && block.id === listBlockId) {
           const postsPerPage = block.props?.postsPerPage ?? 10;
