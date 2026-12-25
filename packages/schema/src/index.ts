@@ -17,3 +17,4 @@ export * from "./post-file.js";
 export * from "./product.js";
 export * from "./product-file.js";
 export * from "./export-manifest.js";
+export * from "./locale.js";

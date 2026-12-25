@@ -55,11 +55,12 @@ describe("page seo in the published head (PRE-82)", () => {
 });
 
 // PRE-74 / ADR-0020 stage A: locale comes from the slug prefix.
-async function publishPages(slugs: string[]): Promise<Record<string, string>> {
+async function publishPages(slugs: string[], switcherOn: string[] = []): Promise<Record<string, string>> {
   bundleStoreDir = await mkdtemp(path.join(tmpdir(), "pf-bundles-"));
   const siteId = newUlid();
   const pages: PageDocument[] = slugs.map((slug) => ({
-    id: newUlid(), siteId, slug, title: slug, schemaVersion: 1, version: 0, layoutMode: "flow", blocks: [],
+    id: newUlid(), siteId, slug, title: slug, schemaVersion: 1, version: 0, layoutMode: "flow",
+    blocks: switcherOn.includes(slug) ? [{ id: newUlid(), type: "languageswitcher", version: 1, props: { align: "end" }, children: [] }] : [],
   }));
   const result = await buildSiteBundle({
     site: { id: siteId, slug: "i18n-demo", name: "I18n", ownerId: newUlid(), schemaVersion: 1, pages: pages.map((p) => ({ id: p.id, slug: p.slug })) },
@@ -90,5 +91,12 @@ describe("locale from slug prefix (PRE-74)", () => {
     const html = await publishPages(["home", "about", "fr/about"]);
     expect(html.home).toContain('<html lang="en">');
     expect(html.home).not.toContain("hreflang");
+  });
+
+  it("renders a language switcher linking the sibling locale pages", async () => {
+    const html = await publishPages(["home", "about", "fr/about"], ["about", "fr/about"]);
+    expect(html.about).toContain('class="pf-block pf-languageswitcher"');
+    expect(html.about).toContain('href="/fr/about/"');
+    expect(html.fr).toContain('href="/about/"');
   });
 });

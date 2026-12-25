@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ApiClientError, type PageDocument, type PageSummary } from "@prefab/api-client";
-import { dedupeSlug, slugify } from "@prefab/schema";
+import { LOCALE_CODES, dedupeSlug, rekeyBlocks, slugify, splitLocaleSlug, translationSlug } from "@prefab/schema";
 import { api } from "./api.js";
 import { Card, FilledButton, SideSheet, StatusBadge, TextField } from "./ui/index.js";
 
@@ -73,6 +73,35 @@ export function PagesPanel({
     }
   }
 
+  // PRE-74 / ADR-0020: "Add translation" is page.create + page.write under a
+  // locale-prefixed slug, so it needs no mutation of its own. It copies the
+  // page as last saved, with fresh block ids; the owner then translates the text.
+  async function addTranslation(locale: string) {
+    const source = pages.find((p) => p.id === currentPageId);
+    if (!source || currentPageId === null) return;
+    setCreating(true);
+    setError(null);
+    try {
+      const slug = translationSlug(source.slug, locale);
+      const original = await api.getPage(siteId, currentPageId);
+      const created = await api.createPage(siteId, { slug, title: original.title });
+      const written = await api.writePage(siteId, created.id, {
+        title: original.title,
+        slug,
+        blocks: rekeyBlocks(original.blocks),
+        layoutMode: original.layoutMode,
+        seo: original.seo,
+        expectedVersion: created.version,
+      });
+      onCreated(written);
+      onClose();
+    } catch (err) {
+      setError(describeError(err));
+    } finally {
+      setCreating(false);
+    }
+  }
+
   async function submitCreate(event: React.FormEvent) {
     event.preventDefault();
     setCreating(true);
@@ -117,6 +146,15 @@ export function PagesPanel({
         </ul>
       )}
 
+      {currentPageId !== null ? (
+        <TranslateSection
+          currentSlug={pages.find((p) => p.id === currentPageId)?.slug ?? ""}
+          existing={pages.map((p) => p.slug)}
+          busy={creating}
+          onAdd={addTranslation}
+        />
+      ) : null}
+
       <form onSubmit={submitCreate} style={{ display: "grid", gap: "0.5rem" }}>
         <h3 className="pf-subsection-title">Add a page</h3>
         <TextField
@@ -133,5 +171,56 @@ export function PagesPanel({
         {error ? <p className="pf-error-text">{error}</p> : null}
       </form>
     </SideSheet>
+  );
+}
+
+function languageLabel(code: string): string {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "language" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+/** Offers each language this page isn't already translated into. */
+function TranslateSection({
+  currentSlug,
+  existing,
+  busy,
+  onAdd,
+}: {
+  currentSlug: string;
+  existing: string[];
+  busy: boolean;
+  onAdd: (locale: string) => Promise<void>;
+}) {
+  const { locale: current } = splitLocaleSlug(currentSlug);
+  const taken = new Set(existing);
+  const options = LOCALE_CODES.filter((code) => code !== current && !taken.has(translationSlug(currentSlug, code)));
+  const [choice, setChoice] = useState("");
+  if (options.length === 0) return null;
+  return (
+    <div style={{ display: "grid", gap: "0.5rem" }}>
+      <h3 className="pf-subsection-title">Add a translation</h3>
+      <p className="pf-supporting-text" style={{ margin: 0 }}>
+        Copies this page (as last saved) to a new address for another language, ready for you to translate.
+      </p>
+      <select
+        aria-label="Language"
+        value={choice}
+        onChange={(event) => setChoice(event.target.value)}
+        style={{ padding: "0.5rem" }}
+      >
+        <option value="">Choose a language…</option>
+        {options.map((code) => (
+          <option key={code} value={code}>
+            {languageLabel(code)}
+          </option>
+        ))}
+      </select>
+      <FilledButton type="button" disabled={busy || choice === ""} onClick={() => void onAdd(choice)}>
+        {busy ? "Adding…" : "Add translation"}
+      </FilledButton>
+    </div>
   );
 }

@@ -54,6 +54,8 @@
  * extra CSS/JS at all, so this feature is invisible to every existing
  * template/site until a block explicitly turns it on.
  */
+import { LOCALE_CODES } from "@prefab/schema";
+
 export const SITE_PAGE_ASTRO = `---
 import data from "../data.json";
 import {
@@ -236,7 +238,7 @@ const pageTitle = seo.title || page.title + " · " + site.name;
 // segment (fr/about) is that locale's page; everything else is the default
 // locale (en). No schema: the locale lives in the slug. The slug \`fr\` alone
 // is the French home. No template literals: this file is a template string.
-const KNOWN_LOCALES = ["ar", "de", "es", "fr", "hi", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "sv", "th", "tr", "vi", "zh"];
+const KNOWN_LOCALES = ${JSON.stringify(LOCALE_CODES)};
 const DEFAULT_LOCALE = "en";
 function splitLocale(slug) {
   const i = slug.indexOf("/");
@@ -309,7 +311,12 @@ const pageGutterStyle = {
         if (!Component) return null;
 
         let extraProps = {};
-        if (block.type === "postdetail" && detailPost) {
+        if (block.type === "languageswitcher") {
+          // PRE-74: the sibling pages of this one in each locale, derived from slugs above.
+          extraProps = {
+            alternates: alternates.map((a) => ({ locale: a.locale, href: localeHref("", a.p.slug), current: a.p.slug === page.slug })),
+          };
+        } else if (block.type === "postdetail" && detailPost) {
           extraProps = { post: detailPost };
         } else if (block.type === "postlist" && block.id === listBlockId) {
           const postsPerPage = block.props?.postsPerPage ?? 10;

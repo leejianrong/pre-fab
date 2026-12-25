@@ -11,6 +11,7 @@ export * from "./spacer/index.js";
 export * from "./richtext/index.js";
 export * from "./footer/index.js";
 export * from "./nav/index.js";
+export * from "./languageswitcher/index.js";
 export * from "./testimonial/index.js";
 export * from "./faq/index.js";
 export * from "./contactdetails/index.js";

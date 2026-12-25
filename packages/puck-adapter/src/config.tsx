@@ -8,6 +8,7 @@ import { Spacer, SPACER_BLOCK_TYPE, spacerDefaultProps } from "@prefab/blocks";
 import { RichText, RICHTEXT_BLOCK_TYPE, richTextDefaultProps } from "@prefab/blocks";
 import { Footer, FOOTER_BLOCK_TYPE, footerDefaultProps } from "@prefab/blocks";
 import { Nav, NAV_BLOCK_TYPE, navDefaultProps } from "@prefab/blocks";
+import { LanguageSwitcher, LANGUAGESWITCHER_BLOCK_TYPE, languageSwitcherDefaultProps } from "@prefab/blocks";
 import { Testimonial, TESTIMONIAL_BLOCK_TYPE, testimonialDefaultProps } from "@prefab/blocks";
 import { Faq, FAQ_BLOCK_TYPE, faqDefaultProps } from "@prefab/blocks";
 import { ContactDetails, CONTACTDETAILS_BLOCK_TYPE, contactdetailsDefaultProps } from "@prefab/blocks";
@@ -35,6 +36,7 @@ import { spacerFields } from "./spacer-fields.js";
 import { richTextFields } from "./richtext-fields.js";
 import { footerFields } from "./footer-fields.js";
 import { navFields } from "./nav-fields.js";
+import { languageSwitcherFields } from "./languageswitcher-fields.js";
 import { testimonialFields } from "./testimonial-fields.js";
 import { faqFields } from "./faq-fields.js";
 import { contactdetailsFields } from "./contactdetails-fields.js";
@@ -154,6 +156,14 @@ const BLOCK_ENTRIES: BlockEntry<any>[] = [
     Component: Footer,
   },
   { type: NAV_BLOCK_TYPE, label: "Nav", icon: "🧭", fields: navFields, defaultProps: navDefaultProps, Component: Nav },
+  {
+    type: LANGUAGESWITCHER_BLOCK_TYPE,
+    label: "Language switcher",
+    icon: "🌐",
+    fields: languageSwitcherFields,
+    defaultProps: languageSwitcherDefaultProps,
+    Component: LanguageSwitcher,
+  },
   {
     type: TESTIMONIAL_BLOCK_TYPE,
     label: "Testimonial",
