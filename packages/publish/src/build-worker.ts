@@ -82,6 +82,7 @@ async function main(): Promise<void> {
     products: input.products,
     runtimeApiUrl: input.runtimeApiUrl,
     turnstileSiteKey: input.turnstileSiteKey,
+    baseUrl: input.baseUrl,
   });
   const previousCwd = process.cwd();
   // Some prerender-SSR artifacts are written relative to process.cwd()

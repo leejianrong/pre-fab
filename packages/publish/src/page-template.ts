@@ -232,6 +232,28 @@ const themeVars = themeRootStyle(resolveThemeTokens(theme.tokens));
 const seo = page.seo ?? {};
 const pageTitle = seo.title || page.title + " · " + site.name;
 
+// PRE-74 / ADR-0020 stage A: a page whose slug starts with a known locale
+// segment (fr/about) is that locale's page; everything else is the default
+// locale (en). No schema: the locale lives in the slug. The slug \`fr\` alone
+// is the French home. No template literals: this file is a template string.
+const KNOWN_LOCALES = ["ar", "de", "es", "fr", "hi", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "sv", "th", "tr", "vi", "zh"];
+const DEFAULT_LOCALE = "en";
+function splitLocale(slug) {
+  const i = slug.indexOf("/");
+  const head = i < 0 ? slug : slug.slice(0, i);
+  if (KNOWN_LOCALES.includes(head)) return { locale: head, rest: i < 0 ? "home" : slug.slice(i + 1) };
+  return { locale: DEFAULT_LOCALE, rest: slug };
+}
+function localeHref(baseUrl, slug) {
+  return slug === "home" ? baseUrl + "/" : baseUrl + "/" + slug + "/";
+}
+const here = splitLocale(page.slug);
+const rawBase = data.baseUrl || "";
+const baseUrl = rawBase.endsWith("/") ? rawBase.slice(0, -1) : rawBase;
+const alternates = data.pages
+  .map((p) => ({ p, ...splitLocale(p.slug) }))
+  .filter((a) => a.rest === here.rest);
+
 // KAN-1204 (docs/design-audit-2026-09.md §1): the page-level horizontal
 // gutter + content max-width the audit found missing entirely — \`gutter\`
 // is a real spacing token (packages/schema's DEFAULT_THEME_TOKENS, same
@@ -249,13 +271,15 @@ const pageGutterStyle = {
   marginRight: "auto",
 };
 ---
-<html lang="en">
+<html lang={here.locale}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{pageTitle}</title>
     {seo.description ? <meta name="description" content={seo.description} /> : null}
     {seo.noindex ? <meta name="robots" content="noindex" /> : null}
+    {alternates.length > 1 ? alternates.map((a) => <link rel="alternate" hreflang={a.locale} href={localeHref(baseUrl, a.p.slug)} />) : null}
+    {alternates.length > 1 ? <link rel="alternate" hreflang="x-default" href={localeHref(baseUrl, (alternates.find((a) => a.locale === DEFAULT_LOCALE) ?? alternates[0]).p.slug)} /> : null}
     <meta property="og:type" content="website" />
     <meta property="og:title" content={pageTitle} />
     {seo.description ? <meta property="og:description" content={seo.description} /> : null}

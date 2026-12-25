@@ -20,6 +20,8 @@ export interface SiteBuildData {
   /** Slice 6 — see build.ts's BuildSiteBundleInput for what these are. Optional here only so existing direct callers of createBuildWorkspace in tests keep compiling; build-worker.ts always supplies both. */
   runtimeApiUrl?: string;
   turnstileSiteKey?: string;
+  /** PRE-74: anchors absolute hreflang alternates. Optional for the same direct-caller reason as above. */
+  baseUrl?: string;
 }
 
 export interface BuildWorkspace {
