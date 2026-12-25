@@ -1,6 +1,6 @@
 # ADR-0020: Multilingual sites — locale as a page-set, staged
 
-- **Status**: **Proposed. Needs Jian's sign-off on the staging.**
+- **Status**: Accepted (Jian, 2026-12-25). Stage A (slug-prefix locales, no schema) approved; stage B needs its own decision.
 - **Date**: 2026-12-24
 - **Card**: PRE-74
 
